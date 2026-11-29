@@ -436,6 +436,11 @@ class AppGL {
   int m_menuVideoIdx = -1;
   bool m_menuVideoTried = false;
   double m_menuVideoStart = -1.0;
+  // Сглаженная реакция фона на hover/фокус пунктов меню.
+  float m_menuHover = 0.0f;
+  int m_menuHoverKind = 0;
+  float m_menuHoverSignal = 0.0f;
+  int m_menuHoverKindSignal = 0;
   unsigned int m_menuDiskMaskTex = 0;
   bool m_menuProceduralDisk = false;
   unsigned int updateMenuVideo(double time);
