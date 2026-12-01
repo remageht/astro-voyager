@@ -239,6 +239,32 @@
 </p>
 
 ### Модули планетарных колоний (ColonySystem 2.0)
+
+## 🪐 Планеты и звёзды / Planets & Stars
+
+Система содержит 3D-модели планет и звёзд с PBR-текстурами:
+
+### 🪐 Планеты / Planets
+
+| Модель | Файл | Текстура | Размер |
+|--------|------|----------|--------|
+| Юпитер | `res/models/jupiter.obj` | `res/textures/jupiter_daymap.jpg` | 3.1 МБ |
+| Сатурн | `res/models/saturn.obj` | `res/textures/saturn_daymap.jpg` | 3.1 МБ |
+| Земля | `res/models/earth.obj` | `res/textures/earth_daymap.jpg` | 3.1 МБ |
+
+### ⭐ Звёзды / Stars
+
+| Модель | Файл | Размер |
+|--------|------|--------|
+| Красный гигант | `res/models/RedGiant.obj` | 1.5 МБ |
+| Синий гигант | `res/models/BlueGiant.obj` | 1.5 МБ |
+| Белый карлик | `res/models/WhiteDwarf.obj` | 1.5 МБ |
+| Нейтронная звезда | `res/models/NeutronStar.obj` | 1.5 МБ |
+| Жёлтая звезда | `res/models/YellowStar.obj` | 1.5 МБ |
+| Красный карлик | `res/models/RedDwarf.obj` | 1.5 МБ |
+
+Все планеты имеют атмосферный слой и PBR-текстуры. Все модели в формате OBJ с триангуляцией.
+
 24 технологические стадии развития на 8 небесных телах с физическими бонусами ускорения варпа, емкости щитов и научных очков:
 
 <table>
