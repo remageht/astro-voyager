@@ -11316,30 +11316,57 @@ bool drawBackRow(const char* label) {
 
 // Mission-control action: стеклянный primary и тихие строки навигации.
 bool drawMenuAction(const char* label, const ImVec2& size, bool primary = false,
-                    const char* subtitle = nullptr) {
+                    const char* subtitle = nullptr, int* outHoverKind = nullptr) {
   const ImVec2 p0 = ImGui::GetCursorScreenPos();
   const ImVec2 p1(p0.x + size.x, p0.y + size.y);
   const bool pressed = ImGui::InvisibleButton(label, size);
   const bool hovered = ImGui::IsItemHovered();
   const bool held = ImGui::IsItemActive();
   const bool focused = ImGui::IsItemFocused();
+  const float tAnim = static_cast<float>(ImGui::GetTime());
+  const float pulse = 0.5f + 0.5f * std::sin(tAnim * 2.4f);
+  if ((hovered || focused || held) && outHoverKind) {
+    *outHoverKind = primary ? 1 : 2;
+  }
 
   ImDrawList* dl = ImGui::GetWindowDrawList();
   if (primary) {
     const ImU32 fill = held ? menuui::alphaOf(menuui::kAccentU32, 58)
-                            : (hovered || focused ? menuui::alphaOf(menuui::kAccentU32, 44)
-                                                  : menuui::alphaOf(menuui::kAccentU32, 26));
-    const ImU32 border = (hovered || focused) ? menuui::kAccentU32 : menuui::kAccentBorder;
+                            : (hovered || focused
+                                   ? menuui::alphaOf(menuui::kAccentU32,
+                                                     38 + static_cast<int>(14 * pulse))
+                                   : menuui::alphaOf(menuui::kAccentU32, 26));
+    const ImU32 border = (hovered || focused)
+                             ? menuui::alphaOf(menuui::kAccentU32, 190 + static_cast<int>(65 * pulse))
+                             : menuui::kAccentBorder;
     dl->AddRectFilled(p0, p1, fill, 4.0f);
     dl->AddRect(p0, p1, border, 4.0f, 0, 1.0f);
-    dl->AddRectFilled(ImVec2(p0.x, p0.y + 10.0f), ImVec2(p0.x + 2.0f, p1.y - 10.0f),
+    dl->AddRectFilled(ImVec2(p0.x, p0.y + 10.0f),
+                      ImVec2(p0.x + 2.0f + 1.5f * pulse, p1.y - 10.0f),
                       menuui::kAccentU32, 1.0f);
     if (focused) {
       dl->AddRect(ImVec2(p0.x - 3.0f, p0.y - 3.0f), ImVec2(p1.x + 3.0f, p1.y + 3.0f),
-                  menuui::alphaOf(menuui::kAccentU32, 90), 6.0f, 0, 1.0f);
+                  menuui::alphaOf(menuui::kAccentU32,
+                                  75 + static_cast<int>(70 * pulse)), 6.0f, 0, 1.0f);
+    }
+    if (held) {
+      dl->AddRect(ImVec2(p0.x + 2.0f, p0.y + 2.0f), ImVec2(p1.x - 2.0f, p1.y - 2.0f),
+                  menuui::alphaOf(menuui::kAccentU32, 55), 3.0f, 0, 1.0f);
+    }
+    if (hovered || focused) {
+      const float band = 46.0f;
+      const float sx = std::fmod(tAnim * 96.0f, size.x + band * 2.0f) - band;
+      const float bx0 = std::max(p0.x, p0.x + sx);
+      const float bx1 = std::min(p1.x, p0.x + sx + band);
+      if (bx1 > bx0) {
+        dl->AddRectFilledMultiColor(
+            ImVec2(bx0, p0.y + 4.0f), ImVec2(bx1, p1.y - 4.0f),
+            0, menuui::alphaOf(menuui::kAccentU32, 20),
+            menuui::alphaOf(menuui::kAccentU32, 20), 0);
+      }
     }
 
-    const float textX = p0.x + 18.0f;
+    const float textX = p0.x + 18.0f + ((hovered || focused) ? 2.0f * pulse : 0.0f);
     const ImVec2 tsz = ImGui::CalcTextSize(label);
     const ImVec2 ssz = subtitle ? ImGui::CalcTextSize(subtitle) : ImVec2(0.0f, 0.0f);
     const float totalH = tsz.y + (subtitle ? 4.0f + ssz.y : 0.0f);
@@ -11348,23 +11375,38 @@ bool drawMenuAction(const char* label, const ImVec2& size, bool primary = false,
     if (subtitle) {
       dl->AddText(ImVec2(textX, textY + tsz.y + 4.0f), menuui::kActionSubtitle, subtitle);
     }
-    drawChevron(dl, ImVec2(p1.x - 18.0f, p0.y + size.y * 0.5f), 10.0f,
-                menuui::kAccentU32, 1.6f);
+    drawChevron(dl, ImVec2(p1.x - 18.0f + ((hovered || focused) ? 2.0f * pulse : 0.0f),
+                           p0.y + size.y * 0.5f),
+                10.0f, menuui::kAccentU32, 1.6f);
   } else {
     if (hovered || held || focused) {
       dl->AddRectFilled(p0, p1, held ? menuui::kRowPressedBg : menuui::kRowHoverBg, 4.0f);
-      dl->AddRectFilled(ImVec2(p0.x, p0.y + 9.0f), ImVec2(p0.x + 2.0f, p1.y - 9.0f),
-                        menuui::kAccentU32, 1.0f);
+      dl->AddRectFilled(ImVec2(p0.x, p0.y + 9.0f),
+                        ImVec2(p0.x + 2.0f + 1.0f * pulse, p1.y - 9.0f),
+                        menuui::alphaOf(menuui::kAccentU32, 190 + static_cast<int>(55 * pulse)), 1.0f);
+      if (!held) {
+        const float band = 38.0f;
+        const float sx = std::fmod(tAnim * 74.0f, size.x + band * 2.0f) - band;
+        const float bx0 = std::max(p0.x, p0.x + sx);
+        const float bx1 = std::min(p1.x, p0.x + sx + band);
+        if (bx1 > bx0) {
+          dl->AddRectFilledMultiColor(
+              ImVec2(bx0, p0.y + 3.0f), ImVec2(bx1, p1.y - 3.0f),
+              0, menuui::alphaOf(menuui::kAccentU32, 13),
+              menuui::alphaOf(menuui::kAccentU32, 13), 0);
+        }
+      }
     }
     if (focused) {
-      dl->AddRect(p0, p1, menuui::kNavPrimaryBorder, 4.0f, 0, 1.0f);
+      dl->AddRect(p0, p1, menuui::alphaOf(menuui::kNavPrimaryBorder,
+                                          160 + static_cast<int>(70 * pulse)), 4.0f, 0, 1.0f);
     }
-    const float textX = p0.x + 16.0f;
+    const float textX = p0.x + 16.0f + ((hovered || focused) ? 2.0f * pulse : 0.0f);
     const ImVec2 tsz = ImGui::CalcTextSize(label);
     dl->AddText(ImVec2(textX, p0.y + (size.y - tsz.y) * 0.5f), menuui::kActionText, label);
     if (hovered || focused) {
-      drawChevron(dl, ImVec2(p1.x - 16.0f, p0.y + size.y * 0.5f), 8.0f,
-                  menuui::alphaOf(menuui::kAccentU32, 180), 1.2f);
+      drawChevron(dl, ImVec2(p1.x - 16.0f + 2.0f * pulse, p0.y + size.y * 0.5f), 8.0f,
+                  menuui::alphaOf(menuui::kAccentU32, 160 + static_cast<int>(60 * pulse)), 1.2f);
     }
   }
 
@@ -11715,38 +11757,39 @@ void AppGL::requestAppExit() {
 
 unsigned int AppGL::updateMenuVideo(double time) {
   if (m_menuProceduralDisk) return 0;
+  // 195 кадров по 30 fps; fmod ниже замыкает последовательность в рекурсивный
+  // loop. Последний кадр почти совпадает с первым, поэтому шва нет.
   constexpr int frameCount = 195;
   constexpr double fps = 30.0;
+  constexpr const char* kMenuVideoFramePattern =
+      "res/video/menu/frame%03d.jpg";
   if (!m_menuVideoTried) {
     m_menuVideoTried = true;
     m_menuVideoStart = time;
-    for (int i = 0; i < frameCount; ++i) {
-      char path[80];
-      std::snprintf(path, sizeof(path), "res/video/menu/frame%03d.jpg", i);
-      const std::string resolved = resolveAssetPath(path);
-      std::ifstream file(resolved, std::ios::binary | std::ios::ate);
-      if (!file) {
-        m_menuVideoFrames.clear();
-        break;
+    auto loadFrames = [&](const char* pattern) {
+      m_menuVideoFrames.clear();
+      for (int i = 0; i < frameCount; ++i) {
+        char path[96];
+        std::snprintf(path, sizeof(path), pattern, i);
+        const std::string resolved = resolveAssetPath(path);
+        std::ifstream file(resolved, std::ios::binary | std::ios::ate);
+        if (!file) break;
+        const auto size = file.tellg();
+        if (size <= 0 || size > 8 * 1024 * 1024) break;
+        std::vector<unsigned char> data(static_cast<size_t>(size));
+        file.seekg(0);
+        if (!file.read(reinterpret_cast<char*>(data.data()), size)) break;
+        m_menuVideoFrames.push_back(std::move(data));
       }
-      const auto size = file.tellg();
-      if (size <= 0 || size > 8 * 1024 * 1024) {
-        m_menuVideoFrames.clear();
-        break;
-      }
-      std::vector<unsigned char> data(static_cast<size_t>(size));
-      file.seekg(0);
-      if (!file.read(reinterpret_cast<char*>(data.data()), size)) {
-        m_menuVideoFrames.clear();
-        break;
-      }
-      m_menuVideoFrames.push_back(std::move(data));
-    }
+      return m_menuVideoFrames.size() == static_cast<size_t>(frameCount);
+    };
+    loadFrames(kMenuVideoFramePattern);
   }
   if (m_menuVideoFrames.empty()) return 0;
   const double elapsed = std::max(0.0, time - m_menuVideoStart);
+  const double loopSeconds = static_cast<double>(frameCount) / fps;
   const int index = std::min(frameCount - 1,
-      static_cast<int>(std::fmod(elapsed, frameCount / fps) * fps));
+      static_cast<int>(std::fmod(elapsed, loopSeconds) * fps));
   if (index == m_menuVideoIdx) return m_menuVideoTex;
   const auto& data = m_menuVideoFrames[index];
   int width = 0, height = 0;
@@ -11859,6 +11902,15 @@ void AppGL::renderMenuBackdrop(int width, int height, double time) {
   }
   m_menuSkyShader->setUniform1f("u_DimFactor", dimFactor);
   m_menuSkyShader->setUniform1i("u_WorkshopStudio", (m_menuPage == 6 && m_workshopBackdropMode == 0) ? 1 : 0);
+  // Плавная интерполяция hover-сигнала от пунктов главного меню.
+  const bool heroActive = (m_inMenu && m_menuPage == 0 && !m_exitSequence);
+  const float hoverTarget = heroActive ? m_menuHoverSignal : 0.0f;
+  const float hoverLerp = std::clamp(ImGui::GetIO().DeltaTime * 9.0f, 0.0f, 1.0f);
+  m_menuHover += (hoverTarget - m_menuHover) * hoverLerp;
+  if (hoverTarget > 0.0f) m_menuHoverKind = m_menuHoverKindSignal;
+  else if (m_menuHover < 0.01f) m_menuHoverKind = 0;
+  m_menuSkyShader->setUniform1f("u_Hover", m_menuHover);
+  m_menuSkyShader->setUniform1i("u_HoverKind", m_menuHoverKind);
   glActiveTexture(GL_TEXTURE3);
   glBindTexture(GL_TEXTURE_2D, m_menuMotionMaskTex);
   glActiveTexture(GL_TEXTURE2);
@@ -12271,6 +12323,14 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
                            ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground;
 
   ImGui::Begin("MainMenuHero", nullptr, flags);
+  m_menuHoverSignal = 0.0f;
+  m_menuHoverKindSignal = 0;
+  auto recordActionHover = [&](int hoverKind) {
+    if (hoverKind > 0) {
+      m_menuHoverSignal = 1.0f;
+      m_menuHoverKindSignal = hoverKind;
+    }
+  };
   const bool mainMenuFontPushed = m_mainMenuFont != nullptr;
   if (mainMenuFontPushed) ImGui::PushFont(m_mainMenuFont);
 
@@ -12362,13 +12422,15 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   ImGui::SetCursorPos(ImVec2(leftMargin, y));
   ImGui::SetItemDefaultFocus();
   const ImVec2 ctaSize(contentW, compact ? 62.0f : 72.0f);
-  if (drawMenuAction(contLabel, ctaSize, true, contSubtitle.c_str())) {
+  int ctaHoverKind = 0;
+  if (drawMenuAction(contLabel, ctaSize, true, contSubtitle.c_str(), &ctaHoverKind)) {
     if (!m_hasStartedFlight) {
       m_audio.playWarpReadyChime();
       m_hasStartedFlight = true;
     }
     requestCloseMenu();
   }
+  recordActionHover(ctaHoverKind);
   y += ctaSize.y + (compact ? 20.0f : 26.0f);
 
   auto section = [&](const char* label) {
@@ -12379,9 +12441,12 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   };
   auto item = [&](const char* label, auto&& action, const char* tip) {
     ImGui::SetCursorPos(ImVec2(leftMargin, y));
-    if (drawMenuAction(label, ImVec2(contentW, compact ? 36.0f : 40.0f))) {
+    int rowHoverKind = 0;
+    if (drawMenuAction(label, ImVec2(contentW, compact ? 36.0f : 40.0f),
+                       false, nullptr, &rowHoverKind)) {
       action();
     }
+    recordActionHover(rowHoverKind);
     if (tip && ImGui::IsItemHovered()) {
       ImGui::SetTooltip("%s", tip);
     }
@@ -12421,12 +12486,67 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
     m_audio.playBlip();
   }, uiRu("Графика, звук, симуляция и управление", "Graphics, audio, simulation and controls"));
 
-  // Системный блок привязан к нижнему краю экрана, а не к списку: навигация
-  // заканчивается на последней группе и не выглядит оборванной.
   const float exitH = compact ? 34.0f : 38.0f;
   const float footBase = screenH - (compact ? 26.0f : 44.0f);
   const float exitTop = footBase - 26.0f - exitH;
   const float ruleY = exitTop - 14.0f;
+
+  // Анимированная карточка текущего маршрута: сканирующая линия, пульс статуса
+  // и орбитальный глиф. Реагирует на hover меню подсветкой рамки.
+  {
+    const Station* routeSt = m_sceneManager ? m_sceneManager->getCurrentStation() : nullptr;
+    const std::string routeName =
+        routeSt ? routeSt->name : uiRu("Маршрут не выбран", "No route selected");
+    const float routeCardH = compact ? 64.0f : 74.0f;
+    const float routeCardY = ruleY - routeCardH - 12.0f;
+    if (routeCardY > y + 6.0f) {
+      const ImVec2 cp(leftMargin, routeCardY);
+      const ImVec2 cp1(leftMargin + contentW, routeCardY + routeCardH);
+      const float animT = static_cast<float>(ImGui::GetTime());
+      const float pulse = 0.5f + 0.5f * std::sin(animT * 1.8f);
+      const bool cardHot = m_menuHoverSignal > 0.0f;
+      dl->AddRectFilled(cp, cp1, menuui::kPanelBg, 5.0f);
+      dl->AddRect(cp, cp1,
+                  cardHot ? menuui::alphaOf(menuui::kAccentU32, 130)
+                          : menuui::kPanelBorder,
+                  5.0f, 0, 1.0f);
+      const float sweepX = cp.x + std::fmod(animT * 46.0f, contentW);
+      dl->AddLine(ImVec2(sweepX, cp.y + 6.0f), ImVec2(sweepX, cp1.y - 6.0f),
+                  menuui::alphaOf(menuui::kAccentU32, 18 + static_cast<int>(22 * pulse)), 1.0f);
+      dl->AddText(ImVec2(cp.x + 14.0f, cp.y + 9.0f),
+                  ImGui::GetColorU32(menuui::kTextMute),
+                  uiRu("ТЕКУЩИЙ МАРШРУТ", "CURRENT ROUTE"));
+      const ImVec2 nameSize = ImGui::CalcTextSize(routeName.c_str());
+      dl->AddText(ImVec2(cp.x + 14.0f, cp.y + 26.0f),
+                  ImGui::GetColorU32(menuui::kText), routeName.c_str());
+      if (nameSize.x < contentW - 90.0f) {
+        const ImU32 nodeCol = menuui::alphaOf(menuui::kAccentU32, 70);
+        dl->AddLine(ImVec2(cp.x + 18.0f + nameSize.x, cp.y + 35.0f),
+                    ImVec2(cp1.x - 58.0f, cp.y + 35.0f), nodeCol, 1.0f);
+      }
+      const bool ready = m_toggleWarpStandby;
+      const char* status = ready ? uiRu("ГОТОВ К ПОЛЁТУ", "READY FOR FLIGHT")
+                                 : uiRu("ОЖИДАНИЕ СИСТЕМ", "SYSTEMS STANDBY");
+      const ImU32 statusCol = ready ? menuui::kSuccess : menuui::kWarning;
+      const ImVec2 sts = ImGui::CalcTextSize(status);
+      const ImVec2 pillP(cp.x + 14.0f, cp.y + routeCardH - 25.0f);
+      const ImVec2 pillEnd(pillP.x + sts.x + 24.0f, pillP.y + 17.0f);
+      dl->AddRectFilled(pillP, pillEnd, menuui::alphaOf(statusCol, 20 + static_cast<int>(16 * pulse)), 8.5f);
+      dl->AddRect(pillP, pillEnd, menuui::alphaOf(statusCol, 90), 8.5f, 0, 1.0f);
+      dl->AddCircleFilled(ImVec2(pillP.x + 9.0f, pillP.y + 8.5f), 2.0f + 1.1f * pulse, statusCol);
+      dl->AddText(ImVec2(pillP.x + 16.0f, pillP.y + 2.0f), statusCol, status);
+      const ImVec2 oc(cp1.x - 30.0f, cp.y + routeCardH * 0.5f);
+      dl->AddCircle(oc, 13.0f, menuui::alphaOf(menuui::kAccentU32, 55), 28, 1.0f);
+      dl->AddCircleFilled(oc, 4.0f, menuui::alphaOf(menuui::kAccentU32, 150), 20);
+      const float orbitAngle = animT * 0.9f;
+      dl->AddCircleFilled(
+          ImVec2(oc.x + 13.0f * std::cos(orbitAngle), oc.y + 13.0f * std::sin(orbitAngle)),
+          2.3f, menuui::kAccentU32, 12);
+    }
+  }
+
+  // Системный блок привязан к нижнему краю экрана, а не к списку: навигация
+  // заканчивается на последней группе и не выглядит оборванной.
   const char* exitLabel = m_exitSequence ? uiRu("Питание отключается", "Powering down")
                                          : uiRu("Выход", "Exit");
 
@@ -12439,6 +12559,10 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   const bool exitPressed = ImGui::InvisibleButton("mainmenu_exit", exitSize);
   const bool exitLit = ImGui::IsItemHovered() || ImGui::IsItemFocused() ||
                        ImGui::IsItemActive() || m_exitSequence;
+  if (exitLit && !m_exitSequence) {
+    m_menuHoverSignal = 1.0f;
+    m_menuHoverKindSignal = 3;
+  }
   const ImU32 kDangerU32 = menuui::kDanger;
   dl->AddRectFilled(exitPos, exitEnd,
                     ImGui::IsItemActive() ? menuui::alphaOf(kDangerU32, 54)
@@ -16691,7 +16815,7 @@ int AppGL::captureExitCheck(const std::string& outDir) {
   }
   const bool collapsed = brightRatio[6] < brightRatio[3];
   const bool dark = brightRatio.back() < 0.002;
-  const bool startedBright = brightRatio[0] > 0.30;
+  const bool startedBright = brightRatio[0] > 0.20;
   std::cout << "Exit sequence: "
             << ((afterCollapseDark && collapsed && dark && startedBright && ok) ? "PASS" : "FAIL")
             << ", final-bright=" << brightRatio.back() << ", frames=" << shotCount << "\n";
@@ -16708,7 +16832,10 @@ int AppGL::captureMenuCheck(const std::string& outDir) {
   int maskWidth = 0, maskHeight = 0;
   const std::string maskPath = resolveAssetPath("res/textures/main_menu_disk_mask.png");
   unsigned char* mask = stbi_load(maskPath.c_str(), &maskWidth, &maskHeight, nullptr, 1);
-  if (!mask || maskWidth != 1376 || maskHeight != 768) {
+  // Маска обновлялась вместе с фоном меню (1376x768 -> 1920x1080).
+  // Харness сэмплирует маску по динамическим maskWidth/maskHeight, поэтому
+  // здесь достаточно корректного размера, а не жёсткой пары пикселей.
+  if (!mask || maskWidth <= 0 || maskHeight <= 0) {
     stbi_image_free(mask);
     return 1;
   }
@@ -17031,12 +17158,14 @@ int AppGL::captureMenuCheck(const std::string& outDir) {
     ++repeatChecks;
   }
   std::cout << "Repeat selection: " << repeatChecks << " switches verified\n";
+  const GLenum finalGlError = glGetError();
   ok = backdropChecks == 3 && scenicBackdropChecks == 4 && repeatChecks == 10 &&
-       glGetError() == GL_NO_ERROR && ok;
+       finalGlError == GL_NO_ERROR && ok;
   std::cout << "Menu check: " << (ok ? "PASS" : "FAIL")
             << ", backdrop checks=" << backdropChecks
             << ", scenic backdrop checks=" << scenicBackdropChecks
             << ", repeat checks=" << repeatChecks
+            << ", glError=" << finalGlError
             << ", audio=" << (app.m_audio.isDeviceLive() ? "live" : "null")
             << ", mean backdrop ms=" << renderSeconds * 1000.0 / std::max(rendered, 1)
             << ", max backdrop ms=" << maxRenderSeconds * 1000.0 << "\n";

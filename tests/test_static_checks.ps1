@@ -768,6 +768,11 @@ Check 'native menu regression samples five phases over the 6.5 second loop' (($m
 Check 'native menu regression logs motion, outside-mask and exact loop differences' (($menuCapture -match 'quarter-difference') -and ($menuCapture -match 'outside-mask') -and ($menuCapture -match 'loop-difference') -and ($menuCapture -match '\bquarterDifference\s*>\s*1000\b') -and ($menuCapture -match '\bloopDifference\s*==\s*0\b'))
 Check 'native menu regression verifies scenic motion, ship immobility and repeat selection' (($menuCapture -match 'ship-changed') -and ($menuCapture -match 'Repeat selection') -and ($menuCapture -match '\boutsideMask\s*==\s*0\b') -and ($menuCapture -match '\bshipChanged\s*==\s*0\b') -and ($menuCapture -match '\brepeatChecks\s*==\s*10\b'))
 Check 'menu backdrop and disk mask retain aspect-ratio cover crop' (($menuFrag -match 'uniform\s+float\s+u_BgAspect\s*;') -and ($menuFrag -match '\bvec2\s+coverScale\s*=') -and ($menuFrag -match '\bimageUv\s*=[^;]*\bcoverScale\b') -and ($menuFrag -match 'texture\s*\(\s*u_BgTex\s*,\s*imageUv\s*\)'))
+Check 'main menu route card is animated with status pulse and orbital glyph' (($appCpp -match 'routeCardY') -and ($appCpp -match 'std::sin\(animT \* 1\.8f\)') -and ($appCpp -match 'orbitAngle = animT \* 0\.9f') -and ($appCpp -match 'std::sin\(orbitAngle\)') -and ($appCpp -match 'std::fmod\(animT \* 46\.0f') -and ($appCpp -match 'cardHot'))
+Check 'menu shader applies hover parallax before video sampling and keeps disk live' (($menuFrag -match 'uniform\s+float\s+u_Hover\s*;') -and ($menuFrag -match 'uniform\s+int\s+u_HoverKind\s*;') -and ($menuFrag -match 'u_HoverKind == 3') -and ($menuFrag -match 'hoverClamp > 0\.001') -and ($menuFrag.IndexOf('hoverClamp > 0.001') -lt $menuFrag.IndexOf('texture(u_DiskVideo')) -and ($menuFrag -notmatch '(?m)^\s*color\s*=\s*texture\s*\(\s*u_BgTex'))
+Check 'menu buttons have animated sheen, pulse and press feedback' (($appCpp -match 'std::sin\(tAnim \* 2\.4f\)') -and ($appCpp -match 'std::fmod\(tAnim \* 96\.0f') -and ($appCpp -match 'std::fmod\(tAnim \* 74\.0f') -and ($appCpp -match 'if \(held\) \{') -and ($appCpp -match 'AddRectFilledMultiColor'))
+Check 'AppGL feeds smoothed hover signal into the menu shader' (($appCpp -match 'm_menuHoverSignal') -and ($appCpp -match 'm_menuHover \+= \(hoverTarget - m_menuHover\)') -and ($appCpp -match 'setUniform1f\("u_Hover", m_menuHover\)') -and ($appCpp -match 'setUniform1i\("u_HoverKind", m_menuHoverKind\)'))
+Check 'exit button uses the exit-destruction background animation' (($appCpp -match 'void\s+AppGL::requestAppExit\(\)[^}]*startExitDestruction\(\)') -and ($appCpp -match 'void\s+AppGL::startExitDestruction\(\)'))
 Check 'menu ambient follows application state' ($appCpp -match 'm_audio\.setMenuActive\(m_inMenu(?: && !m_exitSequence)?\)')
 
 # --- v5.2.4: нижний системный блок меню и power-down перед закрытием окна ---
@@ -984,6 +989,17 @@ Check 'AppGL implements workshop dark studio clearing and backdrop dimmer' (($ap
 $workshopToolbarIdx = $appCpp.IndexOf('WorkshopSubsystem::DockingPort, subBtnW);')
 $workshopCanvasIdx = $appCpp.IndexOf('ImGui::InvisibleButton("##WorkshopCanvas"')
 Check 'workshop subsystem toolbar precedes the orbit canvas' (($workshopToolbarIdx -ge 0) -and ($workshopCanvasIdx -gt $workshopToolbarIdx))
+# Issue #259: the orbit hit area must not sit on top of the focus buttons.
+$workshopToolbarY = [regex]::Match($appCpp, 'SetCursorPos\(ImVec2\(10\.0f,\s*([0-9]+(?:\.[0-9]+)?)f\)\);\s*auto drawSubsystemBtn').Groups[1].Value
+$workshopCanvasY = [regex]::Match($appCpp, 'SetCursorPos\(ImVec2\(0\.0f,\s*([0-9]+(?:\.[0-9]+)?)f\)\);\s*ImGui::InvisibleButton\("##WorkshopCanvas"').Groups[1].Value
+if ($workshopToolbarY -and $workshopCanvasY) {
+    $toolbarBottom = [double]$workshopToolbarY + 22.0
+    $canvasTop = [double]$workshopCanvasY
+    Check 'workshop orbit canvas clears the subsystem toolbar' ($canvasTop -ge $toolbarBottom)
+} else {
+    Check 'workshop orbit canvas clears the subsystem toolbar' $false
+}
+Check 'workshop orbit canvas ends above the bottom action bar' (($appCpp -match '##WorkshopCanvas",\s*ImVec2\(canvasW,\s*std::max\(40\.0f,\s*colAreaH - 110\.0f\)\)') -and ($appCpp -match 'SetCursorPos\(ImVec2\(10\.0f,\s*colAreaH - 34\.0f\)\)'))
 Check 'workshop uses the full PBR lighting path' ($appCpp -match 'm_workshopShader->setUniform1f\("u_StationPbr", 0\.0f\)')
 Check 'AppGL passes u_Explode to workshop shader and provides UI slider' (($appCpp -match 'm_workshopShader->setUniform1f\("u_Explode", m_workshopExplode\)') -and ($appCpp -match 'Explode Dist') -and ($appCpp -match 'm_workshopExplodeAnim'))
 Check 'LodSystem defines 3-tier station LOD levels and distance thresholds' (($lodH -match 'enum class StationLodLevel') -and ($lodH -match 'LOD0_Close') -and ($lodH -match 'LOD1_Medium') -and ($lodH -match 'LOD2_Far') -and ($lodH -match 'kStationLod0Threshold') -and ($lodH -match 'kStationLod1Threshold') -and ($lodH -match 'kStationLodCullDistance'))
