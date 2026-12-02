@@ -588,9 +588,10 @@ def build_megastructure_mesh():
 
     # Bevel + normals first, then apply modifiers and triangulate/clean so
     # zero-area slivers and un-UV'd bevel faces never leak into the OBJ.
+    # Single-segment micro-bevel keeps station_megastructure within 80k-250k budget.
     bev = mega.modifiers.new(name="Bevel", type='BEVEL')
     bev.width = 0.004
-    bev.segments = 2
+    bev.segments = 1
     bev.limit_method = 'ANGLE'
     bev.angle_limit = math.radians(35.0)
     bev.use_clamp_overlap = True
@@ -795,6 +796,35 @@ def build_bridge_interior_mesh():
     bpy.ops.object.transform_apply(scale=True)
     parts.append(airlock)
 
+    # Intermediate overhead canopy ribs & side console stanchions
+    for side in (-1, 1):
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(side * 1.4, -2.2, 1.35))
+        inner_rib = bpy.context.active_object
+        inner_rib.scale = (0.14, 0.22, 2.2)
+        inner_rib.rotation_euler = (math.radians(-22), side * math.radians(8), 0)
+        bpy.ops.object.transform_apply(scale=True, rotation=True)
+        parts.append(inner_rib)
+
+        # Side bulkhead framing arches
+        for ry in (-0.4, 1.4):
+            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(side * 2.85, ry, 1.2))
+            arch = bpy.context.active_object
+            arch.scale = (0.28, 0.28, 2.6)
+            bpy.ops.object.transform_apply(scale=True)
+            parts.append(arch)
+
+        # Raised walkway perimeter trim
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(side * 2.75, 0.2, 0.04))
+        curb = bpy.context.active_object
+        curb.scale = (0.35, 6.2, 0.08)
+        bpy.ops.object.transform_apply(scale=True)
+        parts.append(curb)
+
+    # Tactile secondary ring on holo-table + ceiling emitter canopy
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.45, minor_radius=0.04, major_segments=28, minor_segments=10,
+                                     location=(0, -0.6, 0.92))
+    parts.append(bpy.context.active_object)
+
     # Join all bridge components
     bpy.ops.object.select_all(action='DESELECT')
     for p in parts:
@@ -803,6 +833,27 @@ def build_bridge_interior_mesh():
     bpy.ops.object.join()
     bridge = bpy.context.active_object
     bridge.name = "BridgeInterior"
+
+    # Hard-surface micro-bevel + WeightedNormal + Triangulate (zero N-gons in OBJ)
+    bev_br = bridge.modifiers.new(name="Bevel", type='BEVEL')
+    bev_br.width = 0.006
+    bev_br.segments = 1
+    bev_br.limit_method = 'ANGLE'
+    bev_br.angle_limit = math.radians(35.0)
+    bev_br.use_clamp_overlap = True
+    bev_br.harden_normals = True
+
+    wn_br = bridge.modifiers.new(name="WeightedNormal", type='WEIGHTED_NORMAL')
+    wn_br.keep_sharp = True
+    wn_br.weight = 80
+
+    tri_br = bridge.modifiers.new(name="Triangulate", type='TRIANGULATE')
+    tri_br.quad_method = 'BEAUTY'
+    tri_br.ngon_method = 'BEAUTY'
+
+    bpy.context.view_layer.objects.active = bridge
+    for mod_name in ("Bevel", "WeightedNormal", "Triangulate"):
+        bpy.ops.object.modifier_apply(modifier=mod_name)
 
     # Triangulate & clean before Smart UV Project so all faces have valid UVs and normals
     bpy.ops.object.mode_set(mode='EDIT')
@@ -818,6 +869,7 @@ def build_bridge_interior_mesh():
     bpy.ops.uv.smart_project(angle_limit=66.0, island_margin=0.02)
     bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35.0), keep_sharp_edges=True)
 
     # Center origin
     bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
@@ -828,7 +880,7 @@ def build_bridge_interior_mesh():
     bpy.ops.wm.obj_export(filepath=out_obj, export_selected_objects=True,
                           export_normals=True, export_uv=True, export_materials=False,
                           export_triangulated_mesh=True)
-    print(f"[EXPORT] Bridge Interior saved: {out_obj}")
+    print(f"[EXPORT] Bridge Interior saved: {out_obj} ({len(bridge.data.polygons)} tris)")
     return bridge
 
 
@@ -975,7 +1027,11 @@ def main():
     print("=== ASTRO-VOYAGER: BUILD MEGASTRUCTURE & BRIDGE ASSETS ===")
     generate_megastructure_textures(2048)
     generate_bridge_interior_textures(1024)
-    render_showcases()
+    if "--skip-renders" in sys.argv:
+        build_megastructure_mesh()
+        build_bridge_interior_mesh()
+    else:
+        render_showcases()
     print("=== ASSET GENERATION COMPLETED SUCCESSFULLY ===")
 
 if __name__ == "__main__":

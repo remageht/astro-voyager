@@ -594,7 +594,7 @@ def build_ark():
             for z in (-1.55, 0.05):
                 p_beam(f"Radiator_Support_{side}_{y}_{z}",
                        (side * 0.46, y, z), (side * 2.82, y, z),
-                       0.032, [dark], parts, segs=10)
+                       0.050, [dark], parts, segs=12)
 
     for i in range(4):
         angle = math.pi / 4 + i * math.pi / 2
@@ -672,12 +672,16 @@ def build_ark():
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=58.0, island_margin=0.006)
     bpy.ops.object.mode_set(mode="OBJECT")
-    bpy.ops.object.shade_smooth()
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(34.0), keep_sharp_edges=True)
+    wn = ark.modifiers.new("WeightedNormal", "WEIGHTED_NORMAL")
+    wn.keep_sharp = True
+    wn.weight = 80
     triangulate = ark.modifiers.new("GameTriangulation", "TRIANGULATE")
     triangulate.quad_method = "BEAUTY"
     triangulate.ngon_method = "BEAUTY"
     bpy.context.view_layer.objects.active = ark
-    bpy.ops.object.modifier_apply(modifier=triangulate.name)
+    for mod_name in ("WeightedNormal", "GameTriangulation"):
+        bpy.ops.object.modifier_apply(modifier=mod_name)
     bpy.ops.object.mode_set(mode="EDIT")
     bm_ark = bmesh.from_edit_mesh(ark.data)
     bmesh.ops.dissolve_degenerate(bm_ark, dist=1e-5)
@@ -701,9 +705,10 @@ def build_ark():
                           forward_axis="Z", up_axis="Y")
     print(f"[OBJ] {out_obj}")
 
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT_DIR, "ark_ship.blend"))
-    render_showcase(ark)
-    render_angles(ark)
+    if "--skip-renders" not in sys.argv:
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT_DIR, "ark_ship.blend"))
+        render_showcase(ark)
+        render_angles(ark)
 
 
 def render_showcase(ark):
