@@ -226,7 +226,8 @@ bool ObjModel::load(const std::string& path) {
 
   char buf[4096];
   char tok[64];
-  FaceIdx face[16];
+  std::vector<FaceIdx> face;
+  face.reserve(32);
   bool hasNormals = false;
   bool hasUV = false;
   while (std::fgets(buf, sizeof(buf), f)) {
@@ -260,13 +261,13 @@ bool ObjModel::load(const std::string& path) {
     }
     if (buf[0] != 'f' || (buf[1] != ' ' && buf[1] != '\t')) continue;
     int pos = 1;
-    int n = 0;
+    face.clear();
     bool bad = false;
-    while (pos < len && n < 16) {
+    while (pos < len) {
       pos = tokenAt(buf, pos, tok, 64);
       if (tok[0] == '\0') break;
       if (tok[0] == '#' || tok[0] == '/') { bad = true; break; }
-      FaceIdx& c = face[n];
+      FaceIdx c{};
       if (!parseCorner(tok, static_cast<int>(std::strlen(tok)), c,
                        static_cast<int>(rawPos.size() / 3),
                        static_cast<int>(rawUV.size() / 2),
@@ -274,8 +275,9 @@ bool ObjModel::load(const std::string& path) {
         bad = true;  // битая грань: пропускаем целиком
         break;
       }
-      ++n;
+      face.push_back(c);
     }
+    const int n = static_cast<int>(face.size());
     if (bad || n < 3) continue;
     for (int i = 2; i < n; ++i) {
       corners.push_back(face[0]);
@@ -287,14 +289,27 @@ bool ObjModel::load(const std::string& path) {
 
   if (corners.empty() || rawPos.empty()) return false;
 
-  // Собираем interleaved pos+normal+uv. Дедуп по (v, vt, vn): три индекса по
-  // 21 биту. При отсутствии vt/vn в файле слот занимает маркер "нет".
+  // Собираем interleaved pos+normal+uv. Дедуп по полному кортежу (v, vt, vn)
+  // без ограничения в 21 бит на индекс (безопасно для крупных мешей >2M вершин).
   struct Inter { float x, y, z, nx, ny, nz, u, v; };
-  constexpr unsigned long long kNoIdx = 0x1FFFFFull;
+  struct VertKey {
+    int v, vt, vn;
+    bool operator==(const VertKey& o) const {
+      return v == o.v && vt == o.vt && vn == o.vn;
+    }
+  };
+  struct VertKeyHash {
+    size_t operator()(const VertKey& k) const noexcept {
+      size_t h = static_cast<size_t>(k.v) * 0x9e3779b97f4a7c15ULL;
+      h ^= static_cast<size_t>(k.vt + 1) + 0x9e3779b9 + (h << 6) + (h >> 2);
+      h ^= static_cast<size_t>(k.vn + 1) + 0x9e3779b9 + (h << 6) + (h >> 2);
+      return h;
+    }
+  };
   std::vector<Inter> verts;
   std::vector<unsigned int> indices(corners.size());
   verts.reserve(corners.size() / 2 + 16);
-  std::unordered_map<unsigned long long, unsigned int> dedup;
+  std::unordered_map<VertKey, unsigned int, VertKeyHash> dedup;
   dedup.reserve(corners.size() / 2 + 16);
 
   glm::vec3 mn(1e30f), mx(-1e30f);
@@ -330,12 +345,7 @@ bool ObjModel::load(const std::string& path) {
 
     unsigned int idx;
     if (!flat) {
-      const unsigned long long key =
-          (static_cast<unsigned long long>(static_cast<unsigned int>(c.v)) << 42) |
-          (static_cast<unsigned long long>(
-               c.vt >= 0 ? static_cast<unsigned int>(c.vt) : kNoIdx) << 21) |
-          static_cast<unsigned long long>(
-              c.vn >= 0 ? static_cast<unsigned int>(c.vn) : kNoIdx);
+      const VertKey key{c.v, c.vt, c.vn};
       auto it = dedup.find(key);
       if (it != dedup.end()) {
         idx = it->second;
