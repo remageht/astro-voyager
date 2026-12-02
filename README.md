@@ -1,4 +1,4 @@
-# astro-voyager
+﻿# astro-voyager
 
 [![build](https://github.com/remageht/astro-voyager/actions/workflows/build.yml/badge.svg)](https://github.com/remageht/astro-voyager/actions/workflows/build.yml)
 [![release](https://img.shields.io/github/v/release/remageht/astro-voyager)](https://github.com/remageht/astro-voyager/releases)
@@ -262,6 +262,14 @@
 | Нейтронная звезда | `res/models/NeutronStar.obj` | 1.5 МБ |
 | Жёлтая звезда | `res/models/YellowStar.obj` | 1.5 МБ |
 | Красный карлик | `res/models/RedDwarf.obj` | 1.5 МБ |
+
+## 🚀 Видео и рендеры
+| Кадр | Файл | Описание |
+|------|------|----------|
+| Кольцевой корабль | `vibe_videos/ring_ship_render.png` | Рендер улучшенной модели Ring Ship с стеклянным материалом |
+
+![Кольцевой корабль](vibe_videos/ring_ship_render.png)
+
 
 Все планеты имеют атмосферный слой и PBR-текстуры. Все модели в формате OBJ с триангуляцией.
 
