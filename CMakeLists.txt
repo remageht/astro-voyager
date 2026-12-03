@@ -419,7 +419,11 @@ if(ASTROVOYAGER_ENABLE_GL)
     src/Cubemap.cpp
     src/PostFX.cpp
     src/SceneManager.cpp
+    src/SceneRenderIntro.cpp
     src/AppGL.cpp
+    src/AppCapture.cpp
+    src/AppMenu.cpp
+    src/AppZettelkasten.cpp
     src/LoadingScreen.cpp
     src/StorySlides.cpp  # === Expedition === (v3.5.0): слайды + вектор-арт
     src/WarpJump.cpp  # === WarpJump === (агент J: чистая логика катсцены)
