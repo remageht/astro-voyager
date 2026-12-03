@@ -502,6 +502,164 @@ ColonySurfaceFrame colonySurfaceFrame(const std::string& worldId) {
   return f;
 }
 
+const std::array<ColonyAssetSpec, kColonyAssetCount>& colonyAssetSpecs() {
+  static constexpr ColonyAssetSpec kRawSpecs[] = {
+      {"dome", 0.0200f, 3.0f, ColonyDistrict::Residential},
+      {"pad", 0.0220f, 3.2f, ColonyDistrict::Logistics},
+      {"factory", 0.0280f, 3.4f, ColonyDistrict::Industrial},
+      {"datacenter", 0.0300f, 4.2f, ColonyDistrict::Research},
+      {"nuclear", 0.0340f, 4.2f, ColonyDistrict::Energy},
+      {"thermal", 0.0340f, 4.6f, ColonyDistrict::Energy},
+      {"hydro", 0.0380f, 4.6f, ColonyDistrict::Energy},
+      {"townhall", 0.0320f, 3.6f, ColonyDistrict::Civic},
+      {"parliament", 0.0360f, 4.0f, ColonyDistrict::Civic},
+      {"police", 0.0300f, 3.6f, ColonyDistrict::Security},
+      {"warehouse", 0.0340f, 4.2f, ColonyDistrict::Logistics},
+      {"military", 0.0380f, 4.2f, ColonyDistrict::Security},
+      {"houses", 0.0320f, 3.8f, ColonyDistrict::Residential},
+      {"apartments", 0.0300f, 4.2f, ColonyDistrict::Residential},
+      {"pipeline", 0.0400f, 4.4f, ColonyDistrict::Energy},
+      {"powerline", 0.0400f, 4.4f, ColonyDistrict::Energy},
+      {"solar", 0.0380f, 4.4f, ColonyDistrict::Energy},
+      {"diesel", 0.0300f, 4.0f, ColonyDistrict::Energy},
+      {"inverter", 0.0300f, 4.0f, ColonyDistrict::Energy},
+      {"wind", 0.0400f, 4.4f, ColonyDistrict::Energy},
+      {"hospital", 0.0350f, 4.4f, ColonyDistrict::Medical},
+      {"clinic", 0.0270f, 3.4f, ColonyDistrict::Medical},
+      {"park", 0.0310f, 3.8f, ColonyDistrict::Recreation},
+      {"market", 0.0330f, 4.0f, ColonyDistrict::Civic},
+      {"school", 0.0330f, 4.2f, ColonyDistrict::Civic},
+      {"fire", 0.0290f, 3.6f, ColonyDistrict::Security},
+      {"water", 0.0360f, 4.4f, ColonyDistrict::Energy},
+      {"greenhouse", 0.0340f, 4.2f, ColonyDistrict::Industrial},
+  };
+  static_assert(sizeof(kRawSpecs) / sizeof(kRawSpecs[0]) == kColonyAssetCount,
+                "kColonyAssetCount must match kRawSpecs table");
+  static const std::array<ColonyAssetSpec, kColonyAssetCount> specs = []() {
+    std::array<ColonyAssetSpec, kColonyAssetCount> out{};
+    for (int i = 0; i < kColonyAssetCount; ++i) out[i] = kRawSpecs[i];
+    return out;
+  }();
+  return specs;
+}
+
+const ColonyAssetSpec* colonyAssetSpec(const std::string& key) {
+  for (const auto& spec : colonyAssetSpecs())
+    if (key == spec.key) return &spec;
+  return nullptr;
+}
+
+void colonySurfaceDirection(const ColonySurfaceFrame& frame, float theta,
+                            float phi, float out[3]) {
+  const float ct = std::cos(theta);
+  const float st = std::sin(theta);
+  const float cp = std::cos(phi);
+  const float sp = std::sin(phi);
+  out[0] = frame.anchor[0] * ct +
+           (frame.tangentU[0] * cp + frame.tangentV[0] * sp) * st;
+  out[1] = frame.anchor[1] * ct +
+           (frame.tangentU[1] * cp + frame.tangentV[1] * sp) * st;
+  out[2] = frame.anchor[2] * ct +
+           (frame.tangentU[2] * cp + frame.tangentV[2] * sp) * st;
+  const float length = std::sqrt(out[0] * out[0] + out[1] * out[1] +
+                                 out[2] * out[2]);
+  if (length > 1e-6f) {
+    out[0] /= length;
+    out[1] /= length;
+    out[2] /= length;
+  }
+}
+
+const std::vector<ColonyPlacement>& colonySurfaceLayout(const std::string& worldId,
+                                                        int stage) {
+  static std::map<std::pair<std::string, int>, std::vector<ColonyPlacement>> cache;
+  const auto key = std::make_pair(worldId, stage);
+  auto it = cache.find(key);
+  if (it != cache.end()) return it->second;
+
+  constexpr int kDistrictCount = static_cast<int>(ColonyDistrict::Count);
+  struct Center { float theta; float phi; };
+  // Civic moved to theta=0.135 so central spaceport anchor (theta=0.018) stays uncluttered
+  // and unit-sphere tangent offsets avoid polar azimuthal distortion.
+  static constexpr Center kCenters[kDistrictCount] = {
+      {0.135f, 0.00f}, {0.26f, 3.14159265f}, {0.30f, -1.57079633f},
+      {0.28f, 1.57079633f}, {0.40f, -2.35619449f}, {0.38f, 2.35619449f},
+      {0.23f, 1.04719755f}, {0.21f, -1.04719755f}, {0.34f, 0.00f},
+  };
+  const auto plan = colonyBuildPlan(worldId, stage);
+  std::array<int, kDistrictCount> counts{};
+  std::array<float, kDistrictCount> spacing{};
+  bool reserveCentralPad = true;
+  for (const auto& entry : plan) {
+    const ColonyAssetSpec* spec = colonyAssetSpec(entry.first);
+    if (!spec) continue;
+    const int district = static_cast<int>(spec->district);
+    int n = entry.second;
+    if (reserveCentralPad && entry.first == "pad" && n > 0) {
+      --n;
+      reserveCentralPad = false;
+    }
+    counts[district] += n;
+    spacing[district] = std::max(spacing[district],
+                                 std::max(0.032f, spec->footprint * 1.85f));
+  }
+
+  std::array<std::vector<ColonyPlacement>, kDistrictCount> slots;
+  for (int district = 0; district < kDistrictCount; ++district) {
+    slots[district].reserve(counts[district]);
+    const Center center = kCenters[district];
+    const float ct = std::cos(center.theta), st = std::sin(center.theta);
+    const float cp = std::cos(center.phi), sp = std::sin(center.phi);
+    // Tangent frame at district center on local anchor-normal unit sphere:
+    // dir0 = (st*cp, st*sp, ct), radialOut = (ct*cp, ct*sp, -st), east = (-sp, cp, 0)
+    for (int i = 0; i < counts[district]; ++i) {
+      const float rho = spacing[district] * std::sqrt(static_cast<float>(i) + 0.5f);
+      const float local = i * 2.39996323f + district * 0.71f;
+      const float dx = rho * std::cos(local);
+      const float dy = rho * std::sin(local);
+      const float ux = st * cp + dx * (ct * cp) + dy * (-sp);
+      const float uy = st * sp + dx * (ct * sp) + dy * cp;
+      const float uz = ct + dx * (-st);
+      const float len = std::sqrt(ux * ux + uy * uy + uz * uz);
+      const float nz = std::clamp(uz / std::max(len, 1e-6f), -1.0f, 1.0f);
+      const float theta = std::clamp(std::acos(nz), 0.055f, 0.62f);
+      const float phi = std::atan2(uy, ux);
+      slots[district].push_back({"", static_cast<ColonyDistrict>(district),
+                                 theta, phi, phi, i});
+    }
+  }
+
+  std::vector<ColonyPlacement> out;
+  out.reserve(colonyStructureCount(worldId, stage));
+  std::array<int, kDistrictCount> cursor{};
+  bool firstPad = true;
+  for (const auto& entry : plan) {
+    const ColonyAssetSpec* spec = colonyAssetSpec(entry.first);
+    if (!spec) continue;
+    const int district = static_cast<int>(spec->district);
+    for (int i = 0; i < entry.second; ++i) {
+      if (firstPad && entry.first == "pad") {
+        firstPad = false;
+        out.push_back({spec->key, spec->district, 0.018f, 0.0f, 0.0f,
+                       static_cast<int>(out.size())});
+        continue;
+      }
+      ColonyPlacement placement = slots[district][cursor[district]++];
+      placement.asset = spec->key;
+      placement.ordinal = static_cast<int>(out.size());
+      out.push_back(placement);
+    }
+  }
+  return cache.emplace(key, std::move(out)).first->second;
+}
+
+float colonySurfaceLayoutRadius(const std::string& worldId, int stage) {
+  float radius = 0.02f;
+  for (const auto& placement : colonySurfaceLayout(worldId, stage))
+    radius = std::max(radius, placement.theta + 0.025f);
+  return radius;
+}
+
 const std::vector<ColonyMilestone>& colonyTerraformMilestones() {
   // Ordered by stage. Rewards are one-off RP grants, paid when the player
   // crosses the milestone by building a stage.
