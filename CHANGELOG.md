@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 5.1.17 (2026-12-03)
+
+## What's new / Что нового
+
+- EN: Kerr rotating black holes & deep space events — added Kerr spin parameter `u_KerrSpin`, ergosphere/Bardeen ISCO shadow, Lense-Thirring frame-dragging (`u_KerrPrecomp`), plus emergent SOS, rogue asteroid and relic probe encounters with radar scanner/markers (`SpaceEventsSystem`).
+- RU: Вращающиеся чёрные дыры Керра и события глубокого космоса — добавлен параметр спина `u_KerrSpin`, эргосфера и тень Бардина, увлечение инерциальных систем Лензе–Тирринга (`u_KerrPrecomp`), а также динамические встречи (SOS, блуждающий астероид, реликтовый зонд) с радар-сканером (`SpaceEventsSystem`).
+- EN: Menu & exit departure cinematics — added five per-background Blender 5.2 exit departure sequences (`FrameSequencePlayer` refactor), kept the animated main-menu accretion disk live on hover, and added planets & stars documentation renders.
+- RU: Кинематографичные сцены меню и выхода — добавлены пять сцен отлёта под каждый фон меню, живой аккреционный диск при наведении на пункты меню, рефакторинг `FrameSequencePlayer` и раздел планет и звёзд в документации.
+- EN: 3D asset optimization & PBR remaster — optimized the 77-model pack from 3.47 GB down to ~228 MB without quality loss, remastered `ring_ship.obj` (102k triangles, 2K PBR maps, V-flip and spinning ring alignment) and hardened `ObjModel` loading and validation.
+- RU: Оптимизация 3D-ассетов и ремастер PBR — пакет из 77 моделей сжат с 3.47 ГБ до ~228 МБ без потери качества, выполнен ремастер `ring_ship.obj` (102 тыс. треугольников, 2K PBR-карты, исправленный порядок UV и спин колец) и усилена валидация загрузчика `ObjModel`.
+
 - EN: Colony districts — the late-game settlement no longer reads as one dense module. Buildings are placed in nine functional districts with footprint-aware spacing, a central landing/civic anchor and nine main roads to the district hubs. Asset size, district classification, renderer placement and the close-up capture harness now share one deterministic layout table; the capital district radius grows from 0.30 to up to 0.65 rad while keeping the 2–4% planetary-radius building footprints.
 - RU: Районы колонии — поздняя застройка больше не выглядит как один плотный модуль. Здания раскладываются по девяти функциональным районам с зазорами от footprint, центральным посадочным/гражданским якорем и девятью главными дорогами к хабам районов. Размеры ассетов, классификация районов, рендер и close-up harness используют одну детерминированную таблицу; радиус столичного района увеличен с 0.30 до 0.65 рад при сохранении footprint 2–4% радиуса планеты.
 - EN: Colony surface grounding — exported Z-up colony meshes no longer receive the extra 90° rotation that put their vertical axis into the tangent plane. Buildings now sit on the local surface normal, use the real sun direction in Sol, and receive local-height contact darkening at their foundations. Industrial concrete is cooler, darker and rougher instead of warm beige (Fixes #272).
