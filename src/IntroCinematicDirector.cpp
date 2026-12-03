@@ -224,6 +224,15 @@ void IntroCinematicDirector::update(float dt) {
   }
 
   evaluateSpline(m_timer);
+  // Subtle damped roll/FOV shockwave on warp emergence (keeps spline position untouched).
+  if (m_timer > 3.55f && m_timer < 6.0f) {
+    const float burstAge = m_timer - 3.55f;
+    const float env =
+        std::sin(std::clamp(burstAge / 0.25f, 0.0f, 1.0f) * 1.5707963f) *
+        std::exp(-burstAge * 2.4f);
+    m_camRoll += env * std::sin(burstAge * 13.0f) * 1.8f;
+    m_camFov += env * 2.8f;
+  }
 }
 
 glm::mat4 IntroCinematicDirector::shipModelMatrix() const {

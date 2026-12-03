@@ -81,6 +81,8 @@ int main() {
   assert(dir.flashIntensity() > 0.0f);
   assert(dir.consumeWarpBoomTrigger());
   assert(!dir.consumeWarpBoomTrigger()); // consumed once
+  assert(dir.cameraFov() >= 60.0f && dir.cameraFov() <= 72.0f);
+  assert(std::abs(dir.cameraRoll()) <= 4.0f);
   std::cout << "  PASS: Phase 1 WarpBurst & sound trigger\n";
 
   // 3. Progression into ShipPass
