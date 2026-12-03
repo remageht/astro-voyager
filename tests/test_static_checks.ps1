@@ -13,6 +13,11 @@ function Read-File($rel) {
     Get-Content -LiteralPath (Join-Path $root $rel) -Raw -Encoding UTF8
 }
 
+function Read-GlobSources($pattern) {
+    $files = Get-ChildItem -Path (Join-Path $root 'src') -Filter $pattern -File | Sort-Object Name
+    ($files | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
+}
+
 $cmake = Read-File 'CMakeLists.txt'
 $catalogH = Read-File 'src/Catalog.h'
 $catalogCpp = Read-File 'src/Catalog.cpp'
@@ -27,8 +32,8 @@ $bh = Read-File 'shaders/bh.frag'
 $ci = Read-File '.github/workflows/build.yml'
 $dockerfile = Read-File 'Dockerfile'
 $ver = (Read-File 'VERSION').Trim()
-$appCpp = Read-File 'src/AppGL.cpp'
-$sceneCpp = Read-File 'src/SceneManager.cpp'
+$appCpp = Read-GlobSources 'App*.cpp'
+$sceneCpp = Read-GlobSources 'Scene*.cpp'
 
 Check 'cmake project astro-voyager' ($cmake -match 'project\(astro-voyager')
 Check 'cmake cxx17' ($cmake -match 'CMAKE_CXX_STANDARD 17')
@@ -103,7 +108,7 @@ Check 'bh shader shell' ($bh -match 'u_ShellRadius')
 Check 'galaxy shader exists' (Test-Path (Join-Path $root 'shaders/galaxy.frag'))
 Check 'nebula shader exists' (Test-Path (Join-Path $root 'shaders/nebula.frag'))
 Check 'comet frag exists' (Test-Path (Join-Path $root 'shaders/comet.frag'))
-Check 'time controls' ((Read-File 'src/SceneManager.cpp') -match 'm_timeScale')
+Check 'time controls' ($sceneCpp -match 'm_timeScale')
 Check 'star vert exists' (Test-Path (Join-Path $root 'shaders/star.vert'))
 Check 'star frag exists' (Test-Path (Join-Path $root 'shaders/star.frag'))
 $badSmooth = @(Get-ChildItem (Join-Path $root 'shaders') -Include *.vert,*.frag -Recurse | Select-String -Pattern 'smoothstep\(\s*([0-9.]+)\s*,\s*([0-9.]+)' | Where-Object { [double]$_.Matches[0].Groups[1].Value -gt [double]$_.Matches[0].Groups[2].Value })
@@ -153,8 +158,8 @@ Check 'achievements header exists' (Test-Path (Join-Path $root 'src/Achievements
 Check 'achievements source exists' (Test-Path (Join-Path $root 'src/Achievements.cpp'))
 
 $sceneH = Read-File 'src/SceneManager.h'
-$sceneCpp = Read-File 'src/SceneManager.cpp'
-$appCpp = Read-File 'src/AppGL.cpp'
+$sceneCpp = Read-GlobSources 'Scene*.cpp'
+$appCpp = Read-GlobSources 'App*.cpp'
 $planetFrag = Read-File 'shaders/planet.frag'
 $solarCpp = Read-File 'src/SolarSystem.cpp'
 Check 'editor spawn' (($sceneH -match 'spawnRockAt') -and ($sceneCpp -match 'spawnRockAt'))
@@ -365,11 +370,11 @@ Check 'ship panel line shading' (((Read-File 'shaders/ship.frag') -match 'u_Emis
 Check 'ring ship hull-mounted rings' (($sceneCpp -match 'ringZ') -and ($sceneCpp -match '1, 0\.78f, 0\.28f') -and ($sceneCpp -match '0\.14f, 0\.013f, 0\.013f') -and ($sceneCpp -match '0\.013f, 0\.14f, 0\.013f') -and (-not (Test-Path (Join-Path $root 'blender/scripts/generate_ring_ship.py')) -or ((Read-File 'blender/scripts/generate_ring_ship.py') -match 'Ring_Mount_')) -and ($sceneCpp -notmatch '0\.13f, 0\.014f, 0\.035f'))
 Check 'ring ship showcase renderer' ((-not (Test-Path (Join-Path $root 'blender/scripts/render_ring_ship_showcase.py')) -or (((Read-File 'blender/scripts/render_ring_ship_showcase.py') -match 'ring_ship_albedo\.bmp') -and ((Read-File 'blender/scripts/render_ring_ship_showcase.py') -match 'no-flip-v'))) -and (Test-Path (Join-Path $root 'docs/screens/ring_ship_showcase.png')))
 Check 'nasa science asset pipeline' ((-not (Test-Path (Join-Path $root 'blender/scripts/render_nasa_showcase.py')) -or (((Read-File 'blender/scripts/render_nasa_showcase.py') -match 'voyager_b\.glb') -and ((Read-File 'blender/scripts/render_nasa_showcase.py') -match 'starmap_2020_4k_gal'))) -and (Test-Path (Join-Path $root 'tools/fetch_nasa_assets.ps1')) -and (Test-Path (Join-Path $root 'docs/NASA_ASSETS.md')) -and (Test-Path (Join-Path $root 'docs/screens/voyager_showcase.png')) -and (Test-Path (Join-Path $root 'docs/screens/hubble_showcase.png')) -and (Test-Path (Join-Path $root 'docs/screens/parker_showcase.png')) -and ((Read-File 'tools/fetch_nasa_assets.ps1') -match 'NASA-3D-Resources'))
-Check 'spacex dragon asset pipeline' ((-not (Test-Path (Join-Path $root 'blender/scripts/export_dragon_game_asset.py')) -or (Test-Path (Join-Path $root 'blender/scripts/render_spacex_dragon.py'))) -and ((Read-File 'src/SceneManager.cpp') -match 'dock-dragon') -and ((Read-File 'src/SceneManager.cpp') -match 'dragon\.obj') -and ((Read-File 'src/SceneManager.cpp') -match 'stScale = 0\.095f') -and ((Read-File 'src/AppGL.cpp') -match 'captureDragonCheck') -and ((Read-File 'src/AppGL.cpp') -match 'SpaceX Dragon'))
-Check 'soyuz spacecraft asset pipeline' ((-not (Test-Path (Join-Path $root 'blender/scripts/export_soyuz_game_asset.py')) -or ((Test-Path (Join-Path $root 'blender/scripts/render_soyuz_hero.py')) -and (Test-Path (Join-Path $root 'blender/scripts/render_mir_hero.py')))) -and ((Read-File 'src/SceneManager.cpp') -match 'dock-soyuz') -and ((Read-File 'src/SceneManager.cpp') -match 'soyuz\.obj') -and ((Read-File 'src/SceneManager.cpp') -match 'stScale = 0\.085f') -and ((Read-File 'src/AppGL.cpp') -match 'Soyuz-MS'))
+Check 'spacex dragon asset pipeline' ((-not (Test-Path (Join-Path $root 'blender/scripts/export_dragon_game_asset.py')) -or (Test-Path (Join-Path $root 'blender/scripts/render_spacex_dragon.py'))) -and ($sceneCpp -match 'dock-dragon') -and ($sceneCpp -match 'dragon\.obj') -and ($sceneCpp -match 'stScale = 0\.095f') -and ($appCpp -match 'captureDragonCheck') -and ($appCpp -match 'SpaceX Dragon'))
+Check 'soyuz spacecraft asset pipeline' ((-not (Test-Path (Join-Path $root 'blender/scripts/export_soyuz_game_asset.py')) -or ((Test-Path (Join-Path $root 'blender/scripts/render_soyuz_hero.py')) -and (Test-Path (Join-Path $root 'blender/scripts/render_mir_hero.py')))) -and ($sceneCpp -match 'dock-soyuz') -and ($sceneCpp -match 'soyuz\.obj') -and ($sceneCpp -match 'stScale = 0\.085f') -and ($appCpp -match 'Soyuz-MS'))
 Check 'spacecraft asset attribution' ((Test-Path (Join-Path $root 'docs/SPACECRAFT_ASSETS.md')) -and ((Read-File 'README.md') -match 'Jon Ross') -and ((Read-File 'README.md') -match 'tashtego') -and ((Read-File 'README.md') -match 'CC BY-NC 4\.0') -and ((Read-File 'docs/SPACECRAFT_ASSETS.md') -match 'CC BY 4\.0') -and ((Read-File 'docs/SPACECRAFT_ASSETS.md') -match 'CC BY-NC 4\.0'))
-Check 'orbital scale hierarchy' (((Read-File 'src/SceneManager.cpp') -match 'stScale = 0\.135f') -and ((Read-File 'src/SceneManager.cpp') -match 'stScale = 0\.06f') -and ((Read-File 'src/SceneManager.cpp') -match 'stScale = 0\.38f') -and ((Read-File 'src/SceneManager.cpp') -match 'stScale = 0\.35f') -and ((Read-File 'docs/SPACECRAFT_ASSETS.md') -match '0\.297') -and ((Read-File 'docs/SPACECRAFT_ASSETS.md') -match '0\.179'))
-Check 'fleet story interlude' ((Test-Path (Join-Path $root 'res/story/06_last_watch.png')) -and ((Read-File 'src/Expedition.cpp') -match 'dock-dragon\|dock-soyuz') -and ((Read-File 'src/Expedition.cpp') -match 'version=2') -and ((Read-File 'src/StorySlides.cpp') -match '06_last_watch\.png') -and ((Read-File 'src/StorySlides.cpp') -match 'Epilogue · Legacy') -and ((Read-File 'src/AppGL.cpp') -match 'advanceExpedition\(dockId\)'))
+Check 'orbital scale hierarchy' (($sceneCpp -match 'stScale = 0\.135f') -and ($sceneCpp -match 'stScale = 0\.06f') -and ($sceneCpp -match 'stScale = 0\.38f') -and ($sceneCpp -match 'stScale = 0\.35f') -and ((Read-File 'docs/SPACECRAFT_ASSETS.md') -match '0\.297') -and ((Read-File 'docs/SPACECRAFT_ASSETS.md') -match '0\.179'))
+Check 'fleet story interlude' ((Test-Path (Join-Path $root 'res/story/06_last_watch.png')) -and ((Read-File 'src/Expedition.cpp') -match 'dock-dragon\|dock-soyuz') -and ((Read-File 'src/Expedition.cpp') -match 'version=2') -and ((Read-File 'src/StorySlides.cpp') -match '06_last_watch\.png') -and ((Read-File 'src/StorySlides.cpp') -match 'Epilogue · Legacy') -and ($appCpp -match 'advanceExpedition\(dockId\)'))
 
 # --- settings pass v3.6.0: raytracing quality + AA + ship + difficulty ---
 Check 'settings ray tracing section' (($appCpp -match 'Ray quality') -and ($appCpp -match 'Shell radius'))
@@ -438,7 +443,7 @@ Check 'orbit assist math' (((Read-File 'src/Types.h') -match 'orbitAssist') -and
 
 # --- asteroid barrage pass D v3.6.0: поле, уклонение, урон щита ---
 Check 'warp asteroid field logic' (((Read-File 'src/WarpJump.h') -match 'kAstChance') -and ((Read-File 'src/WarpJump.cpp') -match 'asteroidEnter'))
-Check 'asteroid dodge input' (((Read-File 'src/AppGL.cpp') -match 'setDodgeAxis') -and ((Read-File 'src/AppGL.h') -match 'm_astLane'))
+Check 'asteroid dodge input' (($appCpp -match 'setDodgeAxis') -and ((Read-File 'src/AppGL.h') -match 'm_astLane'))
 Check 'asteroid shield damage' (($appCpp -match 'kAstDamage') -and ($appCpp -match 'shieldFlashHit'))
 Check 'asteroid field test' ((Read-File 'tests/test_interaction.cpp') -match 'asteroid roll 0\.9')
 
@@ -509,7 +514,7 @@ Check 'epilogue source exists' (Test-Path (Join-Path $root 'src/EpilogueSystem.c
 Check 'epilogue test source exists' (Test-Path (Join-Path $root 'tests/test_epilogue.cpp'))
 Check 'cmake lists EpilogueSystem.cpp' ((Read-File 'CMakeLists.txt') -match 'src/EpilogueSystem\.cpp')
 Check 'cmake lists test_epilogue' ((Read-File 'CMakeLists.txt') -match 'test_epilogue')
-Check 'app has epilogue cinematic overlay' ((Read-File 'src/AppGL.cpp') -match 'drawEpilogueCinematicOverlay')
+Check 'app has epilogue cinematic overlay' ($appCpp -match 'drawEpilogueCinematicOverlay')
 
 
 # Stage 4: Perf Benchmark Harness
@@ -535,24 +540,24 @@ Check 'zettel resolve' ((Read-File 'src/Zettelkasten.cpp') -match 'resolveHypoth
 Check 'station hub warpCapacitor' ((Read-File 'src/Types.h') -match 'warpCapacitorLevel')
 Check 'station hub shieldMatrix' ((Read-File 'src/Types.h') -match 'shieldMatrixLevel')
 Check 'station hub rcs' ((Read-File 'src/Types.h') -match 'rcsGimbalLevel')
-Check 'station hub dock button' ((Read-File 'src/AppGL.cpp') -match 'DOCKING')
-Check 'station hub RP spend' ((Read-File 'src/AppGL.cpp') -match 'spendResearchPoints')
+Check 'station hub dock button' ($appCpp -match 'DOCKING')
+Check 'station hub RP spend' ($appCpp -match 'spendResearchPoints')
 Check 'station hub save warpCap' ((Read-File 'src/SaveGame.cpp') -match 'warpCapacitorLevel')
 
 
 # Solar Rebirth cinematic
 Check 'solar rebirth camera' ((Read-File 'src/EpilogueSystem.h') -match 'SolarRebirthCamera')
 Check 'solar rebirth impl' ((Read-File 'src/EpilogueSystem.cpp') -match 'solarRebirthCamera')
-Check 'solar rebirth app' ((Read-File 'src/AppGL.cpp') -match 'solarRebirthCamera')
+Check 'solar rebirth app' ($appCpp -match 'solarRebirthCamera')
 
 # v5.4.0: Accessibility & UI Ergonomics (Issue #110)
 Check 'accessibility uiScale in SaveGame.h' ((Read-File 'src/SaveGame.h') -match 'uiScale')
 Check 'accessibility colorblindMode in SaveGame.h' ((Read-File 'src/SaveGame.h') -match 'colorblindMode')
 Check 'accessibility AccessiblePalette in Types.h' ((Read-File 'src/Types.h') -match 'AccessiblePalette')
 Check 'accessibility getAccessiblePalette in Types.h' ((Read-File 'src/Types.h') -match 'getAccessiblePalette')
-Check 'accessibility settings tab in AppGL.cpp' ((Read-File 'src/AppGL.cpp') -match 'Accessibility')
-Check 'accessibility font scaling in AppGL.cpp' ((Read-File 'src/AppGL.cpp') -match 'FontGlobalScale')
-Check 'accessibility audio cue in AppGL.cpp' ((Read-File 'src/AppGL.cpp') -match 'm_audioProximityCue')
+Check 'accessibility settings tab in AppGL.cpp' ($appCpp -match 'Accessibility')
+Check 'accessibility font scaling in AppGL.cpp' ($appCpp -match 'FontGlobalScale')
+Check 'accessibility audio cue in AppGL.cpp' ($appCpp -match 'm_audioProximityCue')
 
 
 # Roadmap Item #5: Procedural Mission Generator (Issue #114)
@@ -561,8 +566,8 @@ Check 'mission source exists' (Test-Path (Join-Path $root 'src/MissionSystem.cpp
 Check 'mission test source exists' (Test-Path (Join-Path $root 'tests/test_mission.cpp'))
 Check 'cmake lists MissionSystem.cpp' ((Read-File 'CMakeLists.txt') -match 'src/MissionSystem\.cpp')
 Check 'cmake lists test_mission' ((Read-File 'CMakeLists.txt') -match 'test_mission')
-Check 'mission contracts board in AppGL.cpp' ((Read-File 'src/AppGL.cpp') -match 'Contracts & Missions')
-Check 'mission hud widget in AppGL.cpp' ((Read-File 'src/AppGL.cpp') -match 'drawMissionHud')
+Check 'mission contracts board in AppGL.cpp' ($appCpp -match 'Contracts & Missions')
+Check 'mission hud widget in AppGL.cpp' ($appCpp -match 'drawMissionHud')
 
 # Roadmap Item #3: Dynamic Weather & Atmospheric Re-entry (Issue #116)
 Check 'weather type enum in AtmosphereSystem.h' ((Read-File 'src/AtmosphereSystem.h') -match 'enum class WeatherType')
@@ -574,7 +579,7 @@ Check 'lightning flash in cockpit.frag' ((Read-File 'shaders/cockpit.frag') -mat
 Check 'weather ambience in AudioEngine.h' ((Read-File 'src/audio/AudioEngine.h') -match 'setWeatherAmbience')
 Check 'thunder crack in AudioEngine.cpp' ((Read-File 'src/audio/AudioEngine.cpp') -match 'VoiceType::Thunder')
 Check 'reentry telemetry in CockpitController.h' ((Read-File 'src/CockpitController.h') -match 'setReentryTelemetry')
-Check 'flight atmospheric entry in AppGL.cpp' ((Read-File 'src/AppGL.cpp') -match 'updatePlanetaryWeather')
+Check 'flight atmospheric entry in AppGL.cpp' ($appCpp -match 'updatePlanetaryWeather')
 
 # Roadmap Item #8: Automated Release Packaging & CI (Issue #118)
 Check 'verify_release_assets script exists' (Test-Path (Join-Path $root 'packaging/verify_release_assets.py'))
@@ -588,7 +593,7 @@ Check 'gamepad source exists' (Test-Path (Join-Path $root 'src/GamepadSystem.cpp
 Check 'gamepad test source exists' (Test-Path (Join-Path $root 'tests/test_gamepad.cpp'))
 Check 'cmake lists GamepadSystem.cpp' ((Read-File 'CMakeLists.txt') -match 'src/GamepadSystem\.cpp')
 Check 'cmake lists test_gamepad' ((Read-File 'CMakeLists.txt') -match 'test_gamepad')
-Check 'gamepad nav enabled in AppGL.cpp' ((Read-File 'src/AppGL.cpp') -match 'ImGuiConfigFlags_NavEnableGamepad')
+Check 'gamepad nav enabled in AppGL.cpp' ($appCpp -match 'ImGuiConfigFlags_NavEnableGamepad')
 Check 'gamepad deadzone in GamepadSystem.h' ((Read-File 'src/GamepadSystem.h') -match 'applyRadialDeadzone')
 Check 'gamepad glyphs in GamepadSystem.h' ((Read-File 'src/GamepadSystem.h') -match 'getButtonGlyph')
 Check 'gamepad adaptive prompt in AppGL.h' ((Read-File 'src/AppGL.h') -match 'getPrompt')
@@ -602,8 +607,8 @@ Check 'eden descent impl in EpilogueSystem.cpp' ((Read-File 'src/EpilogueSystem.
 Check 'multiverse singularity impl in EpilogueSystem.cpp' ((Read-File 'src/EpilogueSystem.cpp') -match 'multiverseSingularityCamera')
 Check 'alliance relic impl in EpilogueSystem.cpp' ((Read-File 'src/EpilogueSystem.cpp') -match 'allianceRelicCamera')
 Check 'evaluateEpilogueCinematic in EpilogueSystem.cpp' ((Read-File 'src/EpilogueSystem.cpp') -match 'evaluateEpilogueCinematic')
-Check 'evaluateEpilogueCinematic in AppGL.cpp' ((Read-File 'src/AppGL.cpp') -match 'evaluateEpilogueCinematic')
-Check 'true ending resonator badge in AppGL.cpp' ((Read-File 'src/AppGL.cpp') -match 'True Ending Resonator Badge')
+Check 'evaluateEpilogueCinematic in AppGL.cpp' ($appCpp -match 'evaluateEpilogueCinematic')
+Check 'true ending resonator badge in AppGL.cpp' ($appCpp -match 'True Ending Resonator Badge')
 
 # Stage 5 / Release 1.0: Realism, Visual Quality & Performance Optimization (Issue #124)
 Check 'planet shader GGX ocean glint' ((Read-File 'shaders/planet.frag') -match 'Cook-Torrance GGX ocean sun glint')
@@ -611,7 +616,7 @@ Check 'planet shader exoplanet cloud shadows' ((Read-File 'shaders/planet.frag')
 Check 'planet shader Mie aerosol phase' ((Read-File 'shaders/planet.frag') -match 'miePhase \* 12\.5')
 Check 'bh shader far-field raymarch acceleration' ((Read-File 'shaders/bh.frag') -match 'farFactor = 1\.0 \+ 0\.38')
 Check 'SceneManager FrameStats in SceneManager.h' ((Read-File 'src/SceneManager.h') -match 'getLastFrameStats')
-Check 'SceneManager frustum culling in SceneManager.cpp' ((Read-File 'src/SceneManager.cpp') -match 'm_frameStats\.culledBodies\+\+')
+Check 'SceneManager frustum culling in SceneManager.cpp' ($sceneCpp -match 'm_frameStats\.culledBodies\+\+')
 Check 'BenchmarkSystem p99 telemetry in BenchmarkSystem.h' ((Read-File 'src/BenchmarkSystem.h') -match 'p99FrameTimeMs')
 Check 'test_planet_lod has GGX & culling tests' ((Read-File 'tests/test_planet_lod.cpp') -match 'Cook-Torrance GGX & Schlick Fresnel conservation')
 Check 'test_benchmark has telemetry test' ((Read-File 'tests/test_benchmark.cpp') -match 'Test 4 extended telemetry metrics')
