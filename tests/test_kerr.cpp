@@ -126,6 +126,19 @@ int main() {
           "photon sphere |a| > M -> finite");
   }
 
+  // 8. Прекомпьют шейдерных параметров Керра (используется и в сцене, и в 3D-интро).
+  {
+    const auto schw = astro::computeKerrShaderPrecomp(0.0f, 3.2f, 0.0, 15.0, 76.0);
+    check(schw.active == 0.0f && schw.spin == 0.0f, "kerr precomp spin=0 disables Kerr path");
+    const auto kerr = astro::computeKerrShaderPrecomp(0.85f, 3.2f, -7.0, 15.0, 76.0);
+    check(kerr.active == 1.0f && kerr.rPlus > 1.6f && kerr.rPlus < 3.2f,
+          "kerr precomp spin=0.85 horizon between M and Rs");
+    check(kerr.rInKerr > kerr.rPlus && kerr.rInKerr < 3.0f * 3.2f,
+          "kerr precomp ISCO inside Schwarzschild 3*Rs");
+    check(kerr.fCamKerr > 0.0f && kerr.fCamKerr <= 1.0f,
+          "kerr precomp lapse factor in (0, 1]");
+  }
+
   if (g_fail > 0) {
     std::cerr << g_fail << " check(s) FAILED\n";
     return 1;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace astro {
@@ -118,5 +120,45 @@ double kerrPhotonSphereRadius(double a, double rs, bool prograde);
 KerrOrbitResult kerrPhotonOrbit(double b, double a, double rs,
                                 double r0 = 10.0, double step = 0.005,
                                 int maxSteps = 10000, double rEscape = 30.0);
+
+// Precomputed Kerr metric uniforms shared between live scene and 3D intro shaders.
+struct KerrShaderPrecomp {
+  float spin = 0.0f;
+  float rPlus = 0.0f;
+  float rInKerr = 0.0f;
+  float fCamKerr = 0.0f;
+  float active = 0.0f;
+};
+
+inline KerrShaderPrecomp computeKerrShaderPrecomp(float spinK, float rs,
+                                                  double camX, double camY,
+                                                  double camZ) {
+  KerrShaderPrecomp out;
+  out.spin = std::clamp(spinK, 0.0f, 0.998f);
+  if (out.spin <= 0.001f) {
+    return out;
+  }
+  const double rsD = static_cast<double>(rs);
+  const double aD = static_cast<double>(out.spin);
+  const double rPlus = 0.5 * rsD * (1.0 + std::sqrt(std::max(1.0 - aD * aD, 0.0)));
+  const double c1 = std::cbrt(std::max(1.0 - aD * aD, 1e-6));
+  const double c2 = std::cbrt(1.0 + aD) + std::cbrt(std::max(1.0 - aD, 1e-6));
+  const double z1 = 1.0 + c1 * c2;
+  const double z2 = std::sqrt(3.0 * aD * aD + z1 * z1);
+  const double rInKerr = 0.5 * rsD *
+      (3.0 + z2 - std::sqrt(std::max((3.0 - z1) * (3.0 + z1 + 2.0 * z2), 0.0)));
+  const double rCam = std::max(
+      std::sqrt(camX * camX + camY * camY + camZ * camZ), rPlus * 1.001);
+  const double cosCam = std::clamp(camY / rCam, -1.0, 1.0);
+  const double aCam = aD * 0.5 * rsD;
+  const double fCamKerr = std::clamp(
+      1.0 - (rsD * rCam) / std::max(rCam * rCam + aCam * aCam * cosCam * cosCam, 1e-5),
+      0.0, 1.0);
+  out.rPlus = static_cast<float>(rPlus);
+  out.rInKerr = static_cast<float>(rInKerr);
+  out.fCamKerr = static_cast<float>(fCamKerr);
+  out.active = 1.0f;
+  return out;
+}
 
 }  // namespace astro

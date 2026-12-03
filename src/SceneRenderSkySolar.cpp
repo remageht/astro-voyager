@@ -1,4 +1,5 @@
 #include "SceneManager.h"
+#include "Kerr.h"
 #include "Types.h"
 
 #include "GLCompat.h"
@@ -55,30 +56,11 @@ void SceneManager::renderAstrophysicsAndSolarPass(
     // v3.10: RKF45 адаптивный шаг марша предметно-LID (0 = legacy rk4+step law).
     m_bhShader->setUniform1f("u_Rkf45K", m_settings.rkf45Adaptive ? 1.0f : 0.0f);
     // v5.2.0: Спин вращающейся черной дыры Керра a/M (0 = legacy Шварцшильд) + CPU прекомпьют.
-    const float spinK = std::clamp(m_settings.kerrSpin, 0.0f, 0.998f);
-    m_bhShader->setUniform1f("u_KerrSpin", spinK);
-    if (spinK > 0.001f) {
-      const double rsD = static_cast<double>(m_settings.rs);
-      const double aD = static_cast<double>(spinK);
-      const double rPlus = 0.5 * rsD * (1.0 + std::sqrt(std::max(1.0 - aD * aD, 0.0)));
-      const double c1 = std::cbrt(std::max(1.0 - aD * aD, 1e-6));
-      const double c2 = std::cbrt(1.0 + aD) + std::cbrt(std::max(1.0 - aD, 1e-6));
-      const double z1 = 1.0 + c1 * c2;
-      const double z2 = std::sqrt(3.0 * aD * aD + z1 * z1);
-      const double rInKerr = 0.5 * rsD *
-          (3.0 + z2 - std::sqrt(std::max((3.0 - z1) * (3.0 + z1 + 2.0 * z2), 0.0)));
-      const double rCam = std::max(
-          std::sqrt(cp.x * cp.x + cp.y * cp.y + cp.z * cp.z), rPlus * 1.001);
-      const double cosCam = std::clamp(cp.y / rCam, -1.0, 1.0);
-      const double aCam = aD * 0.5 * rsD;
-      const double fCamKerr = std::clamp(
-          1.0 - (rsD * rCam) / std::max(rCam * rCam + aCam * aCam * cosCam * cosCam, 1e-5),
-          0.0, 1.0);
-      m_bhShader->setUniform4f("u_KerrPrecomp", static_cast<float>(rPlus),
-                               static_cast<float>(rInKerr), static_cast<float>(fCamKerr), 1.0f);
-    } else {
-      m_bhShader->setUniform4f("u_KerrPrecomp", 0.0f, 0.0f, 0.0f, 0.0f);
-    }
+    const KerrShaderPrecomp kerrPre =
+        computeKerrShaderPrecomp(m_settings.kerrSpin, m_settings.rs, cp.x, cp.y, cp.z);
+    m_bhShader->setUniform1f("u_KerrSpin", kerrPre.spin);
+    m_bhShader->setUniform4f("u_KerrPrecomp", kerrPre.rPlus, kerrPre.rInKerr,
+                             kerrPre.fCamKerr, kerrPre.active);
     // Close-camera distance in Rs: drives disk-detail smoothing and pole
     // damping in bh.frag (u_CamDist <= 0 means far/legacy on shader side).
     {

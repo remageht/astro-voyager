@@ -1,4 +1,5 @@
 #include "SceneManager.h"
+#include "Kerr.h"
 
 #include "GLCompat.h"
 #include "ObjModel.h"
@@ -177,8 +178,12 @@ void SceneManager::renderIntro(const IntroRenderParams& params, int fbWidth, int
   m_bhShader->setUniform1f("u_RedshiftK", m_settings.gravRedshift ? 1.0f : 0.0f);
   m_bhShader->setUniform1f("u_RelK", 0.0f);
   m_bhShader->setUniform1f("u_Rkf45K", 0.0f);
-  m_bhShader->setUniform1f("u_KerrSpin", 0.0f);
-  m_bhShader->setUniform4f("u_KerrPrecomp", 0.0f, 0.0f, 0.0f, 0.0f);
+  constexpr float kIntroKerrSpin = 0.85f;
+  const KerrShaderPrecomp kerrPre =
+      computeKerrShaderPrecomp(kIntroKerrSpin, introRs, eye.x, eye.y, eye.z);
+  m_bhShader->setUniform1f("u_KerrSpin", kerrPre.spin);
+  m_bhShader->setUniform4f("u_KerrPrecomp", kerrPre.rPlus, kerrPre.rInKerr,
+                           kerrPre.fCamKerr, kerrPre.active);
   m_bhShader->setUniform1f("u_CamDist", static_cast<float>(glm::length(eye) / introRs));
   m_bhShader->setUniform1f("u_CompK", 0.0f);
   m_bhShader->setUniform1f("u_CompRs", 0.0f);
