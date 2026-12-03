@@ -45,6 +45,7 @@ uniform float u_StationPbr;       // 1 = orbital station PBR lighting
 uniform float u_ContactGround;     // local-height AO for surface infrastructure
 uniform float u_HullWear;         // v4.0.0: -1 off; 0 = restored; 1 = battered OBJ hull
 uniform float u_EntryPlasma;      // v5.1.0: atmospheric re-entry bow-shock plasma glow (0..1)
+uniform float u_RimFill;          // optional cool cosmic rim fill on textured PBR hulls (0 = off)
 uniform int u_RenderMode;         // 0=PBR, 1=Clay, 2=Normals RGB, 3=Wireframe
 
 const float kPi = 3.14159265;
@@ -252,11 +253,16 @@ void main() {
   vec3 col = (kd * albedo / kPi + spec) * u_KeyColor * NoL;
 
   // Cool rim from the anti-key direction — silhouette readability.
-  if (u_TexOn != 1) {
+  if (u_TexOn != 1 || u_RimFill > 0.001) {
     vec3 rimDir = normalize(-L + vec3(0.0, 0.45, 0.0));
     float rimNoL = max(dot(geomN, rimDir), 0.0);
-    float rimFres = pow(1.0 - max(dot(geomN, V), 1e-4), 3.0);
-    col += vec3(0.45, 0.62, 0.95) * rimFres * (0.30 + 0.22 * rimNoL);
+    if (u_TexOn != 1) {
+      float rimFres = pow(1.0 - max(dot(geomN, V), 1e-4), 3.0);
+      col += vec3(0.45, 0.62, 0.95) * rimFres * (0.30 + 0.22 * rimNoL);
+    } else {
+      float rimFres = pow(1.0 - max(dot(geomN, V), 1e-4), 3.6);
+      col += vec3(0.36, 0.58, 0.96) * rimFres * (0.28 + 0.52 * rimNoL) * u_RimFill;
+    }
   }
 
   // Sky IBL: diffuse from the coarsest mip, reflections by roughness lod.

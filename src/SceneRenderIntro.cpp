@@ -257,6 +257,7 @@ void SceneManager::renderIntro(const IntroRenderParams& params, int fbWidth, int
     s_introPbrShader.setUniform3f("u_EmissiveTint", emissiveTint);
     s_introPbrShader.setUniform1f("u_StationPbr", stationPbr);
     s_introPbrShader.setUniform1f("u_HullWear", -1.0f);
+    s_introPbrShader.setUniform1f("u_RimFill", 0.55f);
     s_introPbrShader.setUniform1i("u_TexOn", model.textured() ? 1 : 0);
     s_introPbrShader.setUniform1i("u_EmissiveOn", model.emissive() ? 1 : 0);
     glActiveTexture(GL_TEXTURE0);
@@ -287,9 +288,31 @@ void SceneManager::renderIntro(const IntroRenderParams& params, int fbWidth, int
                    glm::vec3(1.35f, 1.50f, 1.65f));
   }
 
+  const float camFwd[3] = {fwd.x, fwd.y, fwd.z};
+  const float camRight[3] = {right.x, right.y, right.z};
+  const float camUpArr[3] = {camUp.x, camUp.y, camUp.z};
+  m_postFx.setFlight(camFwd, camRight, camUpArr, fovY, aspect, camFwd, 0.0f);
   m_postFx.setShipFx(0.0f, 0.0f, 0.0f);
   m_postFx.setHorizonFx(0.0f, 0.0f);
-  m_postFx.setWarpLens(0.5f, 0.5f, 0.0f, 1.0f, 0.0f);
+  const float lensK =
+      (params.showShip && params.speedFx > 0.01f)
+          ? std::clamp(params.speedFx * 1.15f, 0.0f, 0.85f)
+          : 0.0f;
+  if (lensK > 0.005f) {
+    const glm::vec3 shipPos(params.shipModel[3]);
+    const glm::vec4 clip = viewProj * glm::vec4(shipPos, 1.0f);
+    const glm::vec3 shipFwd = glm::normalize(glm::vec3(params.shipModel[2]));
+    const float dirX = glm::dot(shipFwd, right);
+    const float dirY = glm::dot(shipFwd, camUp);
+    if (clip.w > 0.05f) {
+      m_postFx.setWarpLens(clip.x / clip.w * 0.5f + 0.5f,
+                           clip.y / clip.w * 0.5f + 0.5f, dirX, dirY, lensK);
+    } else {
+      m_postFx.setWarpLens(0.5f, 0.5f, dirX, dirY, 0.0f);
+    }
+  } else {
+    m_postFx.setWarpLens(0.5f, 0.5f, 0.0f, 1.0f, 0.0f);
+  }
   m_postFx.setSpeedFx(std::clamp(params.speedFx, 0.0f, 1.0f));
   m_postFx.setCinematography(m_settings.colorGrade, std::max(m_settings.filmicVignette, 0.42f));
   m_postFx.setTime(time);
