@@ -2143,7 +2143,6 @@ void AppGL::applyColonyArchiveReveal() {
 }
 
 void AppGL::updateColonyEconomy(float dt) {
-  (void)dt;
   const double now = glfwGetTime();
   // Deflector capacity follows the shield perk of the best developed world, so
   // the same radiation drain leaves margin instead of a quicker death.
@@ -2174,16 +2173,19 @@ void AppGL::updateColonyEconomy(float dt) {
       const Vec3 d = m_camera.position - site.pos;
       const double limit = site.radius * 8.0 + 3.0;
       if (d.x * d.x + d.y * d.y + d.z * d.z <= limit * limit) {
-        // In spaceport service zone: resupply fuel & recharge shield & repair hull
+        // In spaceport service zone: scale resupply & restore officer vitals by colony medical/port tiers.
+        const float serviceMul = std::max(1.0f, colonySupportServiceMultiplier(m_colonyStages, site.id));
         if (m_ship.fuel < 100.0f) {
-          m_ship.fuel = std::min(100.0f, m_ship.fuel + 15.0f * dt);
+          m_ship.fuel = std::min(100.0f, m_ship.fuel + 15.0f * serviceMul * dt);
         }
         if (m_ship.shield < m_shieldMax) {
-          m_ship.shield = std::min(m_shieldMax, m_ship.shield + 20.0f * m_crew.shieldRegenMultiplier() * dt);
+          m_ship.shield = std::min(
+              m_shieldMax, m_ship.shield + 20.0f * serviceMul * m_crew.shieldRegenMultiplier() * dt);
         }
         if (m_ship.hull < 100.0f) {
-          m_ship.hull = std::min(100.0f, m_ship.hull + 5.0f * dt);
+          m_ship.hull = std::min(100.0f, m_ship.hull + 5.0f * serviceMul * dt);
         }
+        m_crew.recoverAtSpaceport(dt, serviceMul);
       }
     }
   }
@@ -8581,6 +8583,20 @@ void AppGL::updateShip(float deltaTime) {
 
   const float shieldBefore = m_ship.shield;
   ship::applyRadiation(m_ship, deltaTime, inRadZone, dtune.radiationK);
+  if (!m_inMenu && !m_jumpCine && !m_captureAnim) {
+    const int baseRp =
+        ship::radiationTelemetryStep(m_ship, deltaTime, inRadZone, m_radTelemetryAccum);
+    if (baseRp > 0) {
+      const int gainedRp = std::max(
+          1, static_cast<int>(std::round(baseRp * m_crew.scienceYieldMultiplier())));
+      m_codex.addResearchPoints(gainedRp);
+      m_crew.gainXp(CrewPost::ScienceOfficer, 10);
+      m_shipNotice = std::string(uiRu("Опасная телеметрия собрана (+",
+                                      "Hazard telemetry harvested (+")) +
+                     std::to_string(gainedRp) + " RP)";
+      m_shipNoticeT = 2.5f;
+    }
+  }
   // Вспышка щита (v3.3.0): импульс от потери щита + экспоненциальное затухание.
   if (m_ship.shield < shieldBefore) {
     m_shieldFlashK =

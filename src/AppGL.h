@@ -922,6 +922,7 @@ class AppGL {
   float m_camSpeed = 0.0f;  // сглаженная |v| камеры, u/s
   float m_speedK = 0.0f;        // итоговый эффект скорости 0..1 (аудио/тяга)
   float m_shieldFlashK = 0.0f;  // вспышка щита при уроне 0..1 (v3.3.0)
+  float m_radTelemetryAccum = 0.0f;  // накопитель телеметрии радиационных/приливных зон
   void updateSpeedFx(float deltaTime);
   void applyViewCamera(Camera& out);
   // === Camera views + speed FX === end
