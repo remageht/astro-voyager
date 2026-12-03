@@ -9002,6 +9002,13 @@ void AppGL::applyViewCamera(Camera& out) {
   // v4.0: зум колёсиком — множитель сноса (ближе/дальше), без крышки значений.
   out.position = view::offsetCameraPos(
       m_camera.position, m_camera.forward(), m_viewMode, m_viewZoom);
+  if (!s_harnessPinFps && m_speedK > 0.005f && m_viewMode != view::ViewMode::Cockpit) {
+    const Vec3 fwd = m_camera.forward();
+    const double pullback = static_cast<double>(m_speedK) * 0.42;
+    out.position.x -= fwd.x * pullback;
+    out.position.y -= fwd.y * pullback;
+    out.position.z -= fwd.z * pullback;
+  }
   const Station* st = m_sceneManager->getCurrentStation();
   if (st && st->type == StationType::BlackHole) {
     // Снос не должен затаскивать камеру кадра под горизонт.
