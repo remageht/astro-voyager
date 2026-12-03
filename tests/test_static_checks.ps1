@@ -1108,6 +1108,23 @@ Check 'SpaceEventsSystem declares emergent SOS, rogue asteroid and relic probe e
 Check 'SpaceEventsSystem implements physics drift, deflection, persistence and test_space_events' (($eventsCpp -match 'ensureSectorEvents') -and ($eventsCpp -match 'engageEvent') -and ($eventsCpp -match 'serialize') -and ($cmakeTxt -match 'test_space_events') -and (Test-Path 'tests/test_space_events.cpp'))
 Check 'SceneManager and AppGL render 3D space events, HUD alerts and radar controls' (($sceneCpp -match 'g_spaceEventVisuals') -and ($appCpp -match 'setSpaceEventVisuals') -and ($appCpp -match 'drawSpaceEventHud') -and ($appCpp -match 'Ping Scanner'))
 
+# --- Issue #299: AAA Remaster of Bridge & Megastructure + New Recon Drone & Deep Sentinel 3D Assets ---
+$megaBridgeGen = Read-File 'tools/build_megastructure_and_bridge.py'
+$newAssetsGen = Read-File 'tools/build_new_space_assets.py'
+Check 'workshop catalog registers recon_drone and deep_sentinel' (($appCpp -match '"recon_drone"') -and ($appCpp -match '"deep_sentinel"'))
+Check 'SceneManager loads and routes recon_drone and deep_sentinel' (($sceneCpp -match 'res/models/recon_drone\.obj') -and ($sceneCpp -match 'res/models/deep_sentinel\.obj') -and ($sceneCpp -match 's_reconDroneModel') -and ($sceneCpp -match 's_deepSentinelModel'))
+Check 'megastructure and bridge generator uses Cycles 2K PBR bake and V-flip safety' (($megaBridgeGen -match 'bake_pbr\(mega, base_path, size=2048\)') -and ($megaBridgeGen -match 'bake_pbr\(bridge, base_path, size=2048\)') -and ($megaBridgeGen -match 'np\.flipud'))
+Check 'new space asset generator builds recon_drone and deep_sentinel with 2K bake' (($newAssetsGen -match 'def build_recon_drone') -and ($newAssetsGen -match 'def build_deep_sentinel') -and ($newAssetsGen -match 'np\.flipud'))
+if (Test-Path (Join-Path $root 'res/models/recon_drone.obj')) {
+    Check 'bridge interior remastered mesh exceeds 15k triangles' ((Count-ObjTriangles 'res/models/bridge_interior.obj') -ge 15000)
+    Check 'orbital megastructure remastered mesh exceeds 80k triangles' ((Count-ObjTriangles 'res/models/station_megastructure.obj') -ge 80000)
+    Check 'recon drone 3D mesh and PBR textures exist' ((Count-ObjTriangles 'res/models/recon_drone.obj') -ge 15000 -and (Test-Path (Join-Path $root 'res/models/recon_drone_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/recon_drone_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/recon_drone_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/recon_drone_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/recon_drone_emissive.bmp')))
+    Check 'deep sentinel 3D mesh and PBR textures exist' ((Count-ObjTriangles 'res/models/deep_sentinel.obj') -ge 20000 -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_emissive.bmp')))
+    Check 'new space asset showcases exist' ((Test-Path (Join-Path $root 'docs/screens/recon_drone_showcase.png')) -and (Test-Path (Join-Path $root 'docs/screens/deep_sentinel_showcase.png')))
+} else {
+    Write-Output 'SKIP: recon_drone & deep_sentinel mesh/PBR checks (asset pack not fetched for this ref)'
+}
+
 if ($script:fail -gt 0) { Write-Output ''; Write-Output ($script:fail.ToString() + ' check(s) FAILED'); exit 1 }
 Write-Output ''
 Write-Output 'All checks passed.'

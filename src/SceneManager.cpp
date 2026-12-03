@@ -1447,6 +1447,8 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
           static ObjModel s_warpTunnelModel;
           static ObjModel s_warpDriveVisModel;
           static ObjModel s_jumpgateModel;
+          static ObjModel s_reconDroneModel;
+          static ObjModel s_deepSentinelModel;
           // Asset size, runtime model length and functional district share one
           // table with the layout planner and the capture harness.
           const auto& kColonyAssets = colonyAssetSpecs();
@@ -1512,6 +1514,12 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
 
             s_jumpgateModel.load("res/models/jumpgate.obj");
             s_jumpgateModel.loadTextures("res/models/jumpgate");
+
+            s_reconDroneModel.load("res/models/recon_drone.obj");
+            s_reconDroneModel.loadTextures("res/models/recon_drone");
+
+            s_deepSentinelModel.load("res/models/deep_sentinel.obj");
+            s_deepSentinelModel.loadTextures("res/models/deep_sentinel");
 
             for (int i = 0; i < colonyAssetModelCount; ++i) {
               const std::string base =
@@ -1806,6 +1814,21 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
               } else {
                 siteModel = s_auroraModel.ready() ? &s_auroraModel : &s_stationModel;
               }
+            } else if ((dock.id == "dock-gw170817" || dock.id == "dock-at2019qiz" ||
+                        dock.id == "dock-m16" || dock.id == "dock-m1") &&
+                       s_deepSentinelModel.ready()) {
+              siteModel = &s_deepSentinelModel;
+              stScale = 0.22f;
+              dockRingScale = 0.28f;
+              const float effScale = stScale * lodScale;
+              stModel = glm::translate(glm::mat4(1.0f), stPos) *
+                        glm::rotate(glm::mat4(1.0f), 0.04f * time, glm::vec3(0.0f, 1.0f, 0.0f)) *
+                        glm::rotate(glm::mat4(1.0f), 0.22f, glm::vec3(1.0f, 0.0f, 0.0f)) *
+                        glm::scale(glm::mat4(1.0f), glm::vec3(effScale));
+              customMetal = 0.84f;
+              customRough = 0.28f;
+              const float pulse = 0.65f + 0.35f * std::sin(time * 2.8f);
+              emOverride = glm::vec3(0.08f, 0.72f, 0.96f) * pulse;
             } else {
               // Standard orbital space station (ISS): modular hierarchy when
               // available (core + spinning centrifuge ring + SARJ solar wings),
@@ -2020,7 +2043,8 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
           }
 
           // === v5.1.0: 3D Flying Autonomous Surface Recon Drone & Anomaly Waypoints ===
-          if (warpdrive::g_reconVisual.active && s_probeModel.ready() && m_planetShader) {
+          if (warpdrive::g_reconVisual.active &&
+              (s_reconDroneModel.ready() || s_probeModel.ready()) && m_planetShader) {
             const auto& rv = warpdrive::g_reconVisual;
             glm::vec3 targetCenter(0.0f);
             float targetR = 0.0f;
@@ -2077,7 +2101,8 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
                   droneRot *
                   glm::rotate(glm::mat4(1.0f), glm::radians(-rv.headingDeg), glm::vec3(0.0f, 1.0f, 0.0f)) *
                   glm::scale(glm::mat4(1.0f), glm::vec3(droneScale));
-              drawStationObjModel(&s_probeModel, droneM, 0.85f, 0.25f,
+              ObjModel& droneModel = s_reconDroneModel.ready() ? s_reconDroneModel : s_probeModel;
+              drawStationObjModel(&droneModel, droneM, 0.85f, 0.25f,
                                   glm::vec3(0.08f, 0.72f, 0.95f), 16.0f, 0.0f);
 
               // Render glowing waypoint beacons at 10 km perimeter anomalies
@@ -2275,12 +2300,20 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
                 drawStationObjModel(&am, astMat, 0.20f, 0.85f,
                                     glm::vec3(1.0f, 0.35f, 0.12f),
                                     2.5f + 4.0f * ev.progressRatio, 0.0f);
+              } else if (ev.type == 2 && (s_deepSentinelModel.ready() || s_probeModel.ready())) {
+                // Relic Probe: dedicated deep sentinel telemetry hardware when present
+                ObjModel& relicMesh = s_deepSentinelModel.ready() ? s_deepSentinelModel : s_probeModel;
+                const float sc = s_deepSentinelModel.ready() ? 0.095f : 0.20f;
+                const glm::mat4 prMat =
+                    glm::translate(glm::mat4(1.0f), evPos) *
+                    glm::rotate(glm::mat4(1.0f), spinAng * 0.5f, glm::vec3(0.2f, 1.0f, 0.1f)) *
+                    glm::scale(glm::mat4(1.0f), glm::vec3(sc));
+                drawStationObjModel(&relicMesh, prMat, 0.84f, 0.26f,
+                                    glm::vec3(0.30f, 0.92f, 0.82f), 8.0f, 0.0f);
               } else if (s_probeModel.ready()) {
-                // SOS Beacon or Relic Probe
-                const float sc = (ev.type == 0) ? 0.14f : 0.20f;
-                const glm::vec3 tint = (ev.type == 0)
-                                           ? glm::vec3(1.0f, 0.42f, 0.22f)
-                                           : glm::vec3(0.30f, 0.92f, 0.82f);
+                // SOS Beacon
+                const float sc = 0.14f;
+                const glm::vec3 tint(1.0f, 0.42f, 0.22f);
                 const glm::mat4 prMat =
                     glm::translate(glm::mat4(1.0f), evPos) *
                     glm::rotate(glm::mat4(1.0f), spinAng * 0.6f, glm::vec3(0.2f, 1.0f, 0.1f)) *

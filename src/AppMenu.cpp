@@ -2972,6 +2972,11 @@ static const WorkshopAssetEntry kWorkshopCatalog[] = {
    "Автоматическая межпланетная станция с параболической антенной дальней связи, радиоизотопным РИТЭГ и штангой магнитометра.",
    "Deep space robotic probe with high-gain parabolic dish antenna, radioisotope RTG, and magnetometer boom."},
 
+  {"recon_drone", "Разведывательный БПЛА-дрон", "Autonomous Recon Drone", 0,
+   "res/models/recon_drone.obj", "res/models/recon_drone", nullptr, 4.0f,
+   "Автономный атмосферно-космический дрон с четырьмя импеллерами вертикального взлёта, гиростабилизированным лидаром и SAR-радаром картографирования.",
+   "Autonomous planetary reconnaissance VTOL drone with four ducted EDF thrusters, 3-axis LIDAR turret, and phased-array terrain radar."},
+
   {"warp_ship", "Варп-звездолёт Алькубьерре", "Alcubierre Warp Cruiser", 0,
    "res/models/warp_ship.obj", "res/models/warp_ship", nullptr, 6.0f,
    "Полномасштабный звездолет со сдвоенными гондолами искривления пространства и центральным мостиком.",
@@ -3213,6 +3218,11 @@ static const WorkshopAssetEntry kWorkshopCatalog[] = {
    "res/models/station_megastructure.obj", "res/models/station_megastructure", nullptr, 16.0f,
    "Исполинская модульная орбитальная станция с двумя встречно-вращающимися кольцами искусственной гравитации, причалами дредноутов и солнечными фермами.",
    "Colossal modular orbital starbase featuring dual counter-rotating gravity tori, docking cradles, and expansive photovoltaic arrays."},
+
+  {"deep_sentinel", "Астрофизический сентинел", "Deep Space Sentinel Observatory", 2,
+   "res/models/deep_sentinel.obj", "res/models/deep_sentinel", nullptr, 6.5f,
+   "Глубококосмическая интерферометрическая обсерватория с тремя оптическими фермами, криостатом сверхпроводимости и рентгеновским телескопом Вольтера.",
+   "Deep-space astrophysical observatory with triple laser interferometer booms, superconducting cryo-bus, and Wolter-I X-ray grazing optics."},
 
   // === 3: Небесные тела и астероиды (Celestial 3 assets) ===
   {"asteroid_1", "Астероид Тип-С (хондрит)", "Asteroid Type-C (Chondrite)", 3,
