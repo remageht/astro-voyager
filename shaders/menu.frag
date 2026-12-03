@@ -15,6 +15,10 @@ uniform vec2 u_Res;
 uniform float u_BgAspect;
 uniform float u_DimFactor;
 uniform int u_WorkshopStudio;
+// Реакция фона на наведение/фокус пунктов главного меню.
+uniform float u_Hover;
+uniform int u_HoverKind;  // 0=none, 1=primary, 2=nav, 3=exit
+
 
 void main() {
   float aspect = u_Res.x / max(u_Res.y, 1.0);
@@ -38,6 +42,11 @@ void main() {
   vec2 coverScale = vec2(min(aspect / u_BgAspect, 1.0),
                          min(u_BgAspect / aspect, 1.0));
   vec2 imageUv = (screenUv - 0.5) * coverScale + 0.5;
+  float hoverClamp = clamp(u_Hover, 0.0, 1.0);
+  if (hoverClamp > 0.001) {
+    // Лёгкий параллакс применяем ДО выборки диска/масок, чтобы живая анимация не срывалась.
+    imageUv = clamp(imageUv + vec2(0.005 * hoverClamp, -0.0018 * hoverClamp), 0.0, 1.0);
+  }
   vec3 color = texture(u_BgTex, imageUv).rgb;
   float diskMask = texture(u_DiskMask, imageUv).r;
 
@@ -45,14 +54,14 @@ void main() {
     if (u_HasDiskVideo != 0) {
       color = mix(color, texture(u_DiskVideo, imageUv).rgb, diskMask);
     } else {
-      vec2 delta = (imageUv - vec2(0.505, 0.505)) * vec2(u_BgAspect, 1.0);
+      vec2 delta = (imageUv - vec2(0.645, 0.48)) * vec2(u_BgAspect, 1.0);
       float radius = length(delta);
       float angle = atan(delta.y, delta.x);
       float timePhase = mod(u_Time, 24.0) * (6.28318530718 / 24.0);
-      float flowPhase = angle * 7.0 + radius * 54.0 - timePhase * 5.0;
-      float plasma = pow(0.5 + 0.5 * sin(flowPhase), 2.2);
-      color *= 1.0 + (plasma - 0.35) * 0.22 * diskMask;
-      color += vec3(1.0, 0.52, 0.16) * (0.075 * plasma * diskMask);
+      float flowPhase = angle * 5.0 + radius * 32.0 - timePhase * 4.0;
+      float plasma = pow(0.5 + 0.5 * sin(flowPhase), 1.8);
+      color *= 1.0 + (plasma - 0.45) * 0.10 * diskMask;
+      color += vec3(1.0, 0.56, 0.20) * (0.04 * plasma * diskMask);
     }
   }
 
@@ -78,7 +87,18 @@ void main() {
     }
   }
 
+  // Подсветка шва рейла при наведении (без перезаписи анимированного видео).
+  if (hoverClamp > 0.001) {
+    float seam = exp(-pow((screenUv.x - 0.34) * 4.5, 2.0));
+    vec3 tint = u_HoverKind == 3 ? vec3(0.20, 0.045, 0.035)
+              : (u_HoverKind == 1 ? vec3(0.035, 0.11, 0.15)
+                                  : vec3(0.022, 0.055, 0.08));
+    color += tint * hoverClamp * seam;
+    color *= 1.0 + 0.035 * hoverClamp * seam;
+  }
+
   vec2 edge = v_TexCoord * 2.0 - 1.0;
   float dim = (u_DimFactor > 0.0) ? u_DimFactor : 1.0;
+  dim *= 1.0 - 0.035 * hoverClamp;
   fragColor = vec4(color * (1.0 - 0.18 * dot(edge, edge)) * dim, 1.0);
 }

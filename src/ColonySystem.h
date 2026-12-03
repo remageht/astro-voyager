@@ -158,8 +158,8 @@ struct ColonySurfaceFrame {
 ColonySurfaceFrame colonySurfaceFrame(const std::string& worldId);
 const std::array<ColonyAssetSpec, kColonyAssetCount>& colonyAssetSpecs();
 const ColonyAssetSpec* colonyAssetSpec(const std::string& key);
-std::vector<ColonyPlacement> colonySurfaceLayout(const std::string& worldId,
-                                                 int stage);
+const std::vector<ColonyPlacement>& colonySurfaceLayout(const std::string& worldId,
+                                                        int stage);
 float colonySurfaceLayoutRadius(const std::string& worldId, int stage);
 void colonySurfaceDirection(const ColonySurfaceFrame& frame, float theta,
                             float phi, float out[3]);

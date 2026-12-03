@@ -503,7 +503,7 @@ ColonySurfaceFrame colonySurfaceFrame(const std::string& worldId) {
 }
 
 const std::array<ColonyAssetSpec, kColonyAssetCount>& colonyAssetSpecs() {
-  static const std::array<ColonyAssetSpec, kColonyAssetCount> specs = {{
+  static constexpr ColonyAssetSpec kRawSpecs[] = {
       {"dome", 0.0200f, 3.0f, ColonyDistrict::Residential},
       {"pad", 0.0220f, 3.2f, ColonyDistrict::Logistics},
       {"factory", 0.0280f, 3.4f, ColonyDistrict::Industrial},
@@ -532,7 +532,14 @@ const std::array<ColonyAssetSpec, kColonyAssetCount>& colonyAssetSpecs() {
       {"fire", 0.0290f, 3.6f, ColonyDistrict::Security},
       {"water", 0.0360f, 4.4f, ColonyDistrict::Energy},
       {"greenhouse", 0.0340f, 4.2f, ColonyDistrict::Industrial},
-  }};
+  };
+  static_assert(sizeof(kRawSpecs) / sizeof(kRawSpecs[0]) == kColonyAssetCount,
+                "kColonyAssetCount must match kRawSpecs table");
+  static const std::array<ColonyAssetSpec, kColonyAssetCount> specs = []() {
+    std::array<ColonyAssetSpec, kColonyAssetCount> out{};
+    for (int i = 0; i < kColonyAssetCount; ++i) out[i] = kRawSpecs[i];
+    return out;
+  }();
   return specs;
 }
 
@@ -563,23 +570,36 @@ void colonySurfaceDirection(const ColonySurfaceFrame& frame, float theta,
   }
 }
 
-std::vector<ColonyPlacement> colonySurfaceLayout(const std::string& worldId,
-                                                 int stage) {
+const std::vector<ColonyPlacement>& colonySurfaceLayout(const std::string& worldId,
+                                                        int stage) {
+  static std::map<std::pair<std::string, int>, std::vector<ColonyPlacement>> cache;
+  const auto key = std::make_pair(worldId, stage);
+  auto it = cache.find(key);
+  if (it != cache.end()) return it->second;
+
   constexpr int kDistrictCount = static_cast<int>(ColonyDistrict::Count);
   struct Center { float theta; float phi; };
+  // Civic moved to theta=0.135 so central spaceport anchor (theta=0.018) stays uncluttered
+  // and unit-sphere tangent offsets avoid polar azimuthal distortion.
   static constexpr Center kCenters[kDistrictCount] = {
-      {0.055f, 0.00f}, {0.26f, 3.14159265f}, {0.30f, -1.57079633f},
+      {0.135f, 0.00f}, {0.26f, 3.14159265f}, {0.30f, -1.57079633f},
       {0.28f, 1.57079633f}, {0.40f, -2.35619449f}, {0.38f, 2.35619449f},
       {0.23f, 1.04719755f}, {0.21f, -1.04719755f}, {0.34f, 0.00f},
   };
   const auto plan = colonyBuildPlan(worldId, stage);
   std::array<int, kDistrictCount> counts{};
   std::array<float, kDistrictCount> spacing{};
+  bool reserveCentralPad = true;
   for (const auto& entry : plan) {
     const ColonyAssetSpec* spec = colonyAssetSpec(entry.first);
     if (!spec) continue;
     const int district = static_cast<int>(spec->district);
-    counts[district] += entry.second;
+    int n = entry.second;
+    if (reserveCentralPad && entry.first == "pad" && n > 0) {
+      --n;
+      reserveCentralPad = false;
+    }
+    counts[district] += n;
     spacing[district] = std::max(spacing[district],
                                  std::max(0.032f, spec->footprint * 1.85f));
   }
@@ -588,13 +608,22 @@ std::vector<ColonyPlacement> colonySurfaceLayout(const std::string& worldId,
   for (int district = 0; district < kDistrictCount; ++district) {
     slots[district].reserve(counts[district]);
     const Center center = kCenters[district];
+    const float ct = std::cos(center.theta), st = std::sin(center.theta);
+    const float cp = std::cos(center.phi), sp = std::sin(center.phi);
+    // Tangent frame at district center on local anchor-normal unit sphere:
+    // dir0 = (st*cp, st*sp, ct), radialOut = (ct*cp, ct*sp, -st), east = (-sp, cp, 0)
     for (int i = 0; i < counts[district]; ++i) {
       const float rho = spacing[district] * std::sqrt(static_cast<float>(i) + 0.5f);
       const float local = i * 2.39996323f + district * 0.71f;
-      const float theta = std::clamp(center.theta + rho * std::cos(local),
-                                     0.018f, 0.62f);
-      const float phi = center.phi + rho * std::sin(local) /
-                        std::max(std::sin(center.theta), 0.45f);
+      const float dx = rho * std::cos(local);
+      const float dy = rho * std::sin(local);
+      const float ux = st * cp + dx * (ct * cp) + dy * (-sp);
+      const float uy = st * sp + dx * (ct * sp) + dy * cp;
+      const float uz = ct + dx * (-st);
+      const float len = std::sqrt(ux * ux + uy * uy + uz * uz);
+      const float nz = std::clamp(uz / std::max(len, 1e-6f), -1.0f, 1.0f);
+      const float theta = std::clamp(std::acos(nz), 0.055f, 0.62f);
+      const float phi = std::atan2(uy, ux);
       slots[district].push_back({"", static_cast<ColonyDistrict>(district),
                                  theta, phi, phi, i});
     }
@@ -609,19 +638,19 @@ std::vector<ColonyPlacement> colonySurfaceLayout(const std::string& worldId,
     if (!spec) continue;
     const int district = static_cast<int>(spec->district);
     for (int i = 0; i < entry.second; ++i) {
+      if (firstPad && entry.first == "pad") {
+        firstPad = false;
+        out.push_back({spec->key, spec->district, 0.018f, 0.0f, 0.0f,
+                       static_cast<int>(out.size())});
+        continue;
+      }
       ColonyPlacement placement = slots[district][cursor[district]++];
       placement.asset = spec->key;
       placement.ordinal = static_cast<int>(out.size());
-      if (firstPad && entry.first == "pad") {
-        placement.theta = 0.018f;
-        placement.phi = 0.0f;
-        placement.heading = 0.0f;
-        firstPad = false;
-      }
       out.push_back(placement);
     }
   }
-  return out;
+  return cache.emplace(key, std::move(out)).first->second;
 }
 
 float colonySurfaceLayoutRadius(const std::string& worldId, int stage) {
