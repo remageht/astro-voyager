@@ -214,6 +214,16 @@ void ShipCrewRoster::gainXp(CrewPost post, int amount) {
   }
 }
 
+void ShipCrewRoster::recoverAtSpaceport(float dt, float serviceMultiplier) {
+  if (dt <= 0.0f || serviceMultiplier <= 0.0f) return;
+  for (auto& pair : m_assigned) {
+    auto& v = pair.second.vitals;
+    v.fatigue = std::clamp(v.fatigue - 6.0f * serviceMultiplier * dt, 0.0f, 100.0f);
+    v.morale = std::clamp(v.morale + 2.5f * serviceMultiplier * dt, 0.0f, 100.0f);
+    v.health = std::clamp(v.health + 3.0f * serviceMultiplier * dt, 0.0f, 100.0f);
+  }
+}
+
 ColonyVitals calculateColonyVitals(const std::string& worldId, int stage,
                                    const std::vector<std::pair<std::string, int>>& buildPlan) {
   (void)worldId;

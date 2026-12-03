@@ -169,6 +169,7 @@ int colonyPassiveRatePerMin(const ColonyStages& stages);
 int colonyUpgradeCost(int currentStage);
 int colonyUpgradeCost(const ColonyStages& stages, const std::string& worldId, int currentStage);
 bool colonyCanResupply(const ColonyStages& stages, const std::string& worldId);
+float colonySupportServiceMultiplier(const ColonyStages& stages, const std::string& worldId);
 
 // === Colony perks in the live simulation ===
 // Stage and perk texts promise more than science income: helium-3 logistics

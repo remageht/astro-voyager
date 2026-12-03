@@ -244,6 +244,23 @@ inline void applyRadiation(ShipState& s, float dt, bool inZone, float dmgK = 1.0
   damageHull(s, dmg * 0.35f);
 }
 
+// Risk-vs-reward telemetry harvest while surviving strong radiation or high tidal strain.
+inline int radiationTelemetryStep(ShipState& s, float dt, bool inZone, float& accumSec) {
+  if (dt <= 0.0f) return 0;
+  const bool highStress = inZone || (s.tidalStrain >= 0.35f);
+  if (!highStress || s.shield <= 1.0f) {
+    accumSec = std::max(0.0f, accumSec - dt * 0.5f);
+    return 0;
+  }
+  const float rate = (s.tidalStrain >= 0.35f) ? 1.35f : 1.0f;
+  accumSec += dt * rate;
+  if (accumSec >= 8.0f) {
+    accumSec -= 8.0f;
+    return 25;
+  }
+  return 0;
+}
+
 inline bool isDead(const ShipState& s) { return s.shield <= 0.0f; }
 
 // Colony shield perk: deflector arrays fed by Mercury's sun or the M13

@@ -672,12 +672,23 @@ void SceneManager::renderAstrophysicsAndSolarPass(
       const float baseClouds = (def->id == "earth") ? 0.55f : 0.0f;
       const float clouds = std::max(baseClouds, atmo * 0.58f);
       const float spinAngle = def->spinRate * m_simTime;
+      const int cStage = colonyStage(m_colonyStages, def->id);
+      const float* cAnchor = (cStage > 0) ? colonyAnchorNormal(def->id) : nullptr;
+      const float colonyFactor = (cStage > 0)
+                                     ? std::clamp(static_cast<float>(cStage) / 10.0f, 0.18f, 1.0f)
+                                     : 0.0f;
       m_planetShader->setUniform3f("u_ColA", colA.x, colA.y, colA.z);
       m_planetShader->setUniform3f("u_ColB", colB.x, colB.y, colB.z);
       m_planetShader->setUniform1f("u_Spot", def->id == "jupiter" ? 1.0f : 0.0f);
       m_planetShader->setUniform1f("u_Clouds", clouds);
       m_planetShader->setUniform1f("u_SpinAngle", spinAngle);
       m_planetShader->setUniform1f("u_Terraform", terraform);
+      if (cAnchor && colonyFactor > 0.0f) {
+        m_planetShader->setUniform4f("u_ColonyBeacon", cAnchor[0], cAnchor[1],
+                                     cAnchor[2], colonyFactor);
+      } else {
+        m_planetShader->setUniform4f("u_ColonyBeacon", 0.0f, 1.0f, 0.0f, 0.0f);
+      }
       // Low-altitude flight wake over liquid worlds (Earth, Titan methane seas, terraformed ocean worlds)
       glm::vec4 wakeParam(0.0f, 1.0f, 0.0f, 0.0f);
       const bool hasLiquidSurface =
