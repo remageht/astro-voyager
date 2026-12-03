@@ -419,10 +419,14 @@ if(ASTROVOYAGER_ENABLE_GL)
     src/Cubemap.cpp
     src/PostFX.cpp
     src/SceneManager.cpp
+    src/SceneInit.cpp
     src/SceneRenderIntro.cpp
+    src/SceneRenderSkySolar.cpp
     src/AppGL.cpp
     src/AppCapture.cpp
+    src/AppFlightHud.cpp
     src/AppMenu.cpp
+    src/AppShipyard.cpp
     src/AppZettelkasten.cpp
     src/LoadingScreen.cpp
     src/StorySlides.cpp  # === Expedition === (v3.5.0): слайды + вектор-арт
