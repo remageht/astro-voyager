@@ -394,6 +394,13 @@ class SceneManager {
   std::vector<DockSite> m_dockSites;
   const std::vector<DockSite>& dockSites() const { return m_dockSites; }
   void updateDockSites();
+  void renderAstrophysicsAndSolarPass(const Vec3& cp, const Vec3& cf,
+                                      const Vec3& cr, const Vec3& cu,
+                                      float aspect, int fbHeight, float time,
+                                      float betaEff, const Vec3& dirEff,
+                                      float impNdcX, float impNdcY,
+                                      float impParX, float impParY,
+                                      float impParZ);
 
   // === Horizon capture === (v3.6.0): приливная линза + вспышка post-composite.
   void setHorizonFx(float k, float flash) { m_postFx.setHorizonFx(k, flash); }
@@ -467,6 +474,11 @@ class SceneManager {
 };
 
 namespace warpdrive {
+bool shipVisible();
+float shipX();
+float shipY();
+float shipZ();
+bool dockSitesVisible();
 struct SpaceEventVisual {
   int type = 0;  // 0: SosBeacon, 1: RogueAsteroid, 2: RelicProbe
   float x = 0.0f;
