@@ -102,11 +102,18 @@ int main() {
   assert(dir.consumeBridgeOnlineTrigger());
   std::cout << "  PASS: Phase 4 BridgeEnter & bridge online trigger\n";
 
-  // 6. Progression into TitleGlory
+  // 6. Progression into TitleGlory & dynamic typography checks
   dir.update(3.0f); // Advance to t=19.0s
   assert(dir.phase() == astro::IntroPhase::TitleGlory);
   assert(dir.consumeTitleChimeTrigger());
-  std::cout << "  PASS: Phase 5 TitleGlory & title chime trigger\n";
+  assert(astro::IntroCinematicDirector::titleRevealCount(0.0f, 27) == 0);
+  const size_t midReveal = astro::IntroCinematicDirector::titleRevealCount(0.6f, 27);
+  assert(midReveal > 0 && midReveal < 27);
+  assert(astro::IntroCinematicDirector::titleRevealCount(2.5f, 27) == 27);
+  assert(std::abs(astro::IntroCinematicDirector::titleScaleFactor(0.0f) - 1.02f) < 1e-4f);
+  assert(std::abs(astro::IntroCinematicDirector::titleScaleFactor(4.0f) - 0.99f) < 1e-4f);
+  assert(dir.titleScaleFactor(1.0f) < dir.titleScaleFactor(0.0f));
+  std::cout << "  PASS: Phase 5 TitleGlory, dynamic typography & title chime trigger\n";
 
   // 7. Full completion
   dir.update(4.0f); // Advance to t=23.0s

@@ -39,6 +39,10 @@ class IntroCinematicDirector {
   void drawHUD(float screenW, float screenH, ImFont* titleFont = nullptr,
                ImFont* bodyFont = nullptr);
 
+  // Dynamic typography timing helpers for TitleGlory (unit-tested headless).
+  static size_t titleRevealCount(float phaseElapsedSec, size_t totalLen);
+  static float titleScaleFactor(float phaseElapsedSec);
+
   bool isActive() const { return m_active && m_phase != IntroPhase::Finished; }
   bool isFinished() const { return m_phase == IntroPhase::Finished; }
   IntroPhase phase() const { return m_phase; }

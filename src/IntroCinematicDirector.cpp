@@ -297,6 +297,19 @@ bool IntroCinematicDirector::consumeBassDropTrigger() {
   return val;
 }
 
+size_t IntroCinematicDirector::titleRevealCount(float phaseElapsedSec, size_t totalLen) {
+  if (totalLen == 0) return 0;
+  if (phaseElapsedSec <= 0.08f) return 0;
+  constexpr float kCharStaggerSec = 0.045f;
+  const size_t count = static_cast<size_t>((phaseElapsedSec - 0.08f) / kCharStaggerSec) + 1;
+  return std::min(count, totalLen);
+}
+
+float IntroCinematicDirector::titleScaleFactor(float phaseElapsedSec) {
+  const float u = std::clamp(phaseElapsedSec / 4.0f, 0.0f, 1.0f);
+  return 1.02f - 0.03f * u;
+}
+
 void IntroCinematicDirector::drawHUD(float screenW, float screenH,
                                      ImFont* titleFont, ImFont* bodyFont) {
 #ifndef ASTRO_NO_IMGUI
@@ -369,7 +382,8 @@ void IntroCinematicDirector::drawHUD(float screenW, float screenH,
 
     const float lineProgress = std::clamp(tRel / 0.60f, 0.0f, 1.0f);
     const float lineEase = 1.0f - std::pow(1.0f - lineProgress, 3.0f);
-    const float titleFontSz = titleFont ? std::clamp(screenH * 0.068f, 36.0f, 54.0f) : ImGui::GetFontSize() * 2.2f;
+    const float baseTitleSz = titleFont ? std::clamp(screenH * 0.068f, 36.0f, 54.0f) : ImGui::GetFontSize() * 2.2f;
+    const float titleFontSz = baseTitleSz * titleScaleFactor(tRel);
     const float halfSpan = (screenW * 0.20f) * lineEase;
     const float ruleY = cy + titleFontSz + 10.0f;
 
@@ -381,12 +395,32 @@ void IntroCinematicDirector::drawHUD(float screenW, float screenH,
     }
 
     const char* fullTitle = "A S T R O  -  V O Y A G E R";
+    const size_t fullLen = std::char_traits<char>::length(fullTitle);
+    const size_t revealLen = titleRevealCount(tRel, fullLen);
     const ImVec2 tSz = fTitle->CalcTextSizeA(titleFontSz, 10000.0f, 0.0f, fullTitle);
     const float textStartX = cx - tSz.x * 0.5f;
-    dl->AddText(fTitle, titleFontSz, ImVec2(textStartX, cy + 2.0f),
-                IM_COL32(0, 0, 0, static_cast<int>(170 * masterAlpha)), fullTitle);
-    dl->AddText(fTitle, titleFontSz, ImVec2(textStartX, cy),
-                IM_COL32(244, 249, 253, static_cast<int>(255 * masterAlpha)), fullTitle);
+    if (revealLen > 0) {
+      const char* revealEnd = fullTitle + revealLen;
+      dl->AddText(fTitle, titleFontSz, ImVec2(textStartX, cy + 2.0f),
+                  IM_COL32(0, 0, 0, static_cast<int>(170 * masterAlpha)), fullTitle, revealEnd);
+      dl->AddText(fTitle, titleFontSz, ImVec2(textStartX, cy),
+                  IM_COL32(244, 249, 253, static_cast<int>(255 * masterAlpha)), fullTitle, revealEnd);
+      if (revealLen < fullLen) {
+        const ImVec2 curSz = fTitle->CalcTextSizeA(titleFontSz, 10000.0f, 0.0f, fullTitle, revealEnd);
+        const float cursorX = textStartX + curSz.x + 4.0f;
+        dl->AddRectFilled(ImVec2(cursorX, cy + titleFontSz * 0.12f),
+                          ImVec2(cursorX + 3.0f, cy + titleFontSz * 0.88f),
+                          IM_COL32(111, 211, 232, static_cast<int>(235 * masterAlpha)));
+      }
+    }
+
+    // Telemetry lockup badge (top-left below letterbox bar)
+    const char* telem = "KERR a/M=0.85  //  60 FPS HERMITE  //  SYS READY";
+    const float telemSz = std::max(12.0f, bodySz * 0.78f);
+    dl->AddRectFilled(ImVec2(24.0f, barH + 14.0f), ImVec2(27.0f, barH + 14.0f + telemSz),
+                      IM_COL32(111, 211, 232, static_cast<int>(210 * masterAlpha)));
+    dl->AddText(fBody, telemSz, ImVec2(34.0f, barH + 13.0f),
+                IM_COL32(166, 202, 224, static_cast<int>(200 * masterAlpha)), telem);
 
     if (tRel >= 0.45f) {
       const float subAlpha = std::clamp((tRel - 0.45f) / 0.6f, 0.0f, 1.0f) * masterAlpha;
