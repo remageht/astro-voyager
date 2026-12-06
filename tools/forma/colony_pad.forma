@@ -1,0 +1,87 @@
+# Colony Orbital/Planetary Landing Pad (colony_pad) - Parametric CAD in Forma-Pipe
+# Strict Z-up ground convention: min(Z) == 0.000, X,Y in [-1.60, 1.60], Z in [0.00, 1.22]
+
+# 1. Heavy Basalt-Alloy Octagonal Substructure with 4 Exhaust Flame Trenches
+_base_plinth = loft([
+  (0.00, [(1.58*cos((i+0.5)*pi/4), 1.58*sin((i+0.5)*pi/4)) for i in range(8)]),
+  (0.16, [(1.50*cos((i+0.5)*pi/4), 1.50*sin((i+0.5)*pi/4)) for i in range(8)]),
+  (0.24, [(1.40*cos((i+0.5)*pi/4), 1.40*sin((i+0.5)*pi/4)) for i in range(8)])
+])
+_trench_x = box(3.40, 0.28, 0.24, at=(0, 0, 0.18))
+_trench_y = box(0.28, 3.40, 0.24, at=(0, 0, 0.18))
+_center_pit = cyl(0.46, 0.26, segs=48, at=(0, 0, 0.18))
+_anchor_cleat = box(0.14, 0.22, 0.12, at=(1.36, 0, 0.17)) | bevel(top_rim, 0.02) | rot(0, 0, 22.5) | radial(8)
+_pit_grating = box(0.90, 0.035, 0.04, at=(0, 0, 0.09)) | radial(8)
+_pit_nozzle_ring = torus(0.32, 0.028, segs=48, at=(0, 0, 0.11))
+
+pad_substructure = (_base_plinth | cut(_trench_x) | cut(_trench_y) | cut(_center_pit)) | add(_anchor_cleat) | add(_pit_grating) | add(_pit_nozzle_ring)
+  | mat("Pad_BasaltAlloy", color=(0.15, 0.17, 0.21), metallic=0.84, roughness=0.42)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 2. Raised Heatshield Ceramic Landing Deck Slabs & 4 Tilted Blast Deflectors
+_deck_slab_raw = extrude2d([
+  (0.18, 0.18), (0.98, 0.18), (0.98, 0.42), (0.42, 0.98), (0.18, 0.98)
+], 0.21, 0.285) | bevel(top_rim, 0.015)
+_deck_center_ring = pipe(0.62, 0.48, 0.055, segs=64, at=(0, 0, 0.255)) | bevel(outer_rim, 0.01)
+_deck_slabs = (_deck_slab_raw | radial(4)) | add(_deck_center_ring)
+
+# Tilted exhaust deflector wedges inside the 4 flame trench mouths
+_deflector = extrude2d([
+  (-0.12, 0.06), (0.18, 0.06), (0.18, 0.22), (-0.02, 0.14)
+], -0.12, 0.12) | rot(90, 0, 0) | move(0.92, 0, 0.02) | radial(4)
+
+blast_deck = _deck_slabs | add(_deflector)
+  | mat("Pad_CeramicHeatshield", color=(0.64, 0.67, 0.70), metallic=0.16, roughness=0.56)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 3. Four Tapered Cryogenic Umbilical Gantry Towers at Diagonal Corners (45, 135, 225, 315 deg)
+_gantry_col = loft([
+  (0.20, [(1.14, -0.14), (1.36, -0.14), (1.36, 0.14), (1.14, 0.14)]),
+  (0.72, [(1.16, -0.10), (1.32, -0.10), (1.32, 0.10), (1.16, 0.10)]),
+  (1.14, [(1.19, -0.07), (1.29, -0.07), (1.29, 0.07), (1.19, 0.07)])
+])
+  | cut(box(0.32, 0.09, 0.22, at=(1.25, 0, 0.44)))
+  | cut(box(0.32, 0.07, 0.20, at=(1.25, 0, 0.80)))
+_gantry_boom = box(0.38, 0.08, 0.07, at=(1.02, 0, 0.94)) | bevel(all, 0.01)
+_gantry_foot = box(0.34, 0.36, 0.10, at=(1.25, 0, 0.23)) | bevel(top_rim, 0.015)
+_gantry_single = (_gantry_col | add(_gantry_boom) | add(_gantry_foot)) | rot(0, 0, 45)
+_gantry_quad = _gantry_single | radial(4)
+
+gantry_towers = _gantry_quad
+  | mat("Pad_HazardOrange", color=(0.86, 0.42, 0.08), metallic=0.35, roughness=0.40)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 4. Cryogenic Fuel Manifold Tanks & Umbilical Supply Conduits
+_tank_cyl = cyl(0.085, 0.42, segs=32, rot=(90, 0, 0), at=(1.18, 0, 0.29))
+_tank_cap1 = sphere(0.085, segs=24, at=(1.18, 0.21, 0.29))
+_tank_cap2 = sphere(0.085, segs=24, at=(1.18, -0.21, 0.29))
+_tank_saddle = box(0.16, 0.05, 0.11, at=(1.18, 0.13, 0.22)) | add(box(0.16, 0.05, 0.11, at=(1.18, -0.13, 0.22)))
+_tank_assy = (_tank_cyl | add(_tank_cap1) | add(_tank_cap2) | add(_tank_saddle)) | rot(0, 0, 22.5) | radial(4)
+
+# Cryo feed pipes climbing up each gantry tower
+_feed_pipe = tube([
+  (1.37, 0.0, 0.22), (1.37, 0.0, 0.60), (1.33, 0.0, 0.94), (1.02, 0.0, 0.99), (0.86, 0.0, 0.94)
+], r=0.024, segs=16) | rot(0, 0, 45) | radial(4)
+
+# Outer structural bolt rings on inner landing collar
+_rim_bolts = cyl(0.022, 0.04, segs=8, at=(0.55, 0, 0.29)) | radial(24)
+
+cryo_piping = _tank_assy | add(_feed_pipe) | add(_rim_bolts)
+  | mat("Pad_CryoChrome", color=(0.68, 0.74, 0.80), metallic=0.92, roughness=0.22)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 5. Cyan Holographic Approach Ring & Deck Guidance Strips
+_cyan_ring = torus(0.55, 0.018, segs=64, at=(0, 0, 0.292))
+_guide_strip = box(0.32, 0.045, 0.022, at=(0.74, 0, 0.290)) | rot(0, 0, 45) | radial(4)
+
+beacon_optics = _cyan_ring | add(_guide_strip)
+  | mat("Pad_ApproachBeacon", color=(0.10, 0.88, 0.98), emissive=(0.10, 0.92, 1.0), metallic=0.10, roughness=0.18)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 6. Amber Aviation Warning Beacons on Gantry Summits & Apron Corners
+_mast_lamp = sphere(0.052, segs=24, at=(1.24, 0, 1.17)) | rot(0, 0, 45) | radial(4)
+_apron_lamp = cyl(0.036, 0.045, segs=16, at=(1.33, 0, 0.22)) | rot(0, 0, 22.5) | radial(8)
+
+hazard_strobes = _mast_lamp | add(_apron_lamp)
+  | mat("Pad_WarnAmber", color=(1.0, 0.54, 0.08), emissive=(1.0, 0.52, 0.06), metallic=0.10, roughness=0.18)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)

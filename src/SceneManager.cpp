@@ -1450,6 +1450,7 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
           static ObjModel s_reconDroneModel;
           static ObjModel s_deepSentinelModel;
           static ObjModel s_sosBeaconModel;
+          static ObjModel s_relicProbeModel;
           // Asset size, runtime model length and functional district share one
           // table with the layout planner and the capture harness.
           const auto& kColonyAssets = colonyAssetSpecs();
@@ -1524,6 +1525,9 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
 
             s_sosBeaconModel.load("res/models/sos_beacon.obj");
             s_sosBeaconModel.loadTextures("res/models/sos_beacon");
+
+            s_relicProbeModel.load("res/models/relic_probe.obj");
+            s_relicProbeModel.loadTextures("res/models/relic_probe");
 
             for (int i = 0; i < colonyAssetModelCount; ++i) {
               const std::string base =
@@ -2304,16 +2308,18 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
                 drawStationObjModel(&am, astMat, 0.20f, 0.85f,
                                     glm::vec3(1.0f, 0.35f, 0.12f),
                                     2.5f + 4.0f * ev.progressRatio, 0.0f);
-              } else if (ev.type == 2 && (s_deepSentinelModel.ready() || s_probeModel.ready())) {
-                // Relic Probe: dedicated deep sentinel telemetry hardware when present
-                ObjModel& relicMesh = s_deepSentinelModel.ready() ? s_deepSentinelModel : s_probeModel;
-                const float sc = s_deepSentinelModel.ready() ? 0.095f : 0.20f;
+              } else if (ev.type == 2 && (s_relicProbeModel.ready() || s_deepSentinelModel.ready() || s_probeModel.ready())) {
+                // Relic Probe: dedicated exotic monolith artifact when present (fallback to sentinel / probe)
+                ObjModel& relicMesh = s_relicProbeModel.ready() ? s_relicProbeModel
+                                    : (s_deepSentinelModel.ready() ? s_deepSentinelModel : s_probeModel);
+                const float sc = s_relicProbeModel.ready() ? 0.145f
+                               : (s_deepSentinelModel.ready() ? 0.095f : 0.20f);
                 const glm::mat4 prMat =
                     glm::translate(glm::mat4(1.0f), evPos) *
                     glm::rotate(glm::mat4(1.0f), spinAng * 0.5f, glm::vec3(0.2f, 1.0f, 0.1f)) *
                     glm::scale(glm::mat4(1.0f), glm::vec3(sc));
                 drawStationObjModel(&relicMesh, prMat, 0.84f, 0.26f,
-                                    glm::vec3(0.30f, 0.92f, 0.82f), 8.0f, 0.0f);
+                                    glm::vec3(0.22f, 0.94f, 0.88f), 8.5f, 0.0f);
               } else if (s_sosBeaconModel.ready() || s_probeModel.ready()) {
                 // SOS Beacon: dedicated Forma->Blender hybrid buoy when present
                 ObjModel& sosMesh = s_sosBeaconModel.ready() ? s_sosBeaconModel : s_probeModel;

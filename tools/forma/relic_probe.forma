@@ -1,0 +1,101 @@
+# Alien Quantum Relic Probe - Parametric CAD in Forma-Pipe
+# Coordinate convention: centered at (0,0,0), vertical spine along Z (exported to OpenGL Y-up)
+
+# 1. Outer Faceted Obsidian Monolith Carapace with Wide Diamond Viewing Lancets
+_mono_outer = loft([
+  (-1.68, [(0.12, 0), (0, 0.12), (-0.12, 0), (0, -0.12)]),
+  (-0.92, [(0.38, 0.14), (0.14, 0.38), (-0.14, 0.38), (-0.38, 0.14), (-0.38, -0.14), (-0.14, -0.38), (0.14, -0.38), (0.38, -0.14)]),
+  ( 0.00, [(0.66, 0.26), (0.26, 0.66), (-0.26, 0.66), (-0.66, 0.26), (-0.66, -0.26), (-0.26, -0.66), (0.26, -0.66), (0.66, -0.26)]),
+  ( 0.92, [(0.38, 0.14), (0.14, 0.38), (-0.14, 0.38), (-0.38, 0.14), (-0.38, -0.14), (-0.14, -0.38), (0.14, -0.38), (0.38, -0.14)]),
+  ( 1.68, [(0.12, 0), (0, 0.12), (-0.12, 0), (0, -0.12)])
+])
+
+# Spacious inner chamber + 4 wide lancet windows exposing the glowing quantum crystal
+_cavity = cyl(0.47, 1.56, segs=24, at=(0, 0, 0))
+_win_cut = box(1.62, 0.30, 0.88) | bevel(vertical, 0.06)
+_win_a = _win_cut | rot(0, 0, 0)
+_win_b = _win_cut | rot(0, 0, 90)
+_slot_groove = box(1.50, 0.08, 0.22, at=(0, 0, 0.62)) | rot(0, 0, 45)
+_slot_groove2 = box(1.50, 0.08, 0.22, at=(0, 0, -0.62)) | rot(0, 0, 45)
+_slot_cross = (_slot_groove | add(_slot_groove2)) | add((_slot_groove | add(_slot_groove2)) | rot(0, 0, 90))
+
+_pole_cap_top = revolve([(0.0, 1.84), (0.16, 1.72), (0.24, 1.50), (0.14, 1.46), (0.0, 1.46)], segs=24)
+_pole_cap_bot = revolve([(0.0, -1.46), (0.14, -1.46), (0.24, -1.50), (0.16, -1.72), (0.0, -1.84)], segs=24)
+
+relic_carapace = (_mono_outer | cut(_cavity) | cut(_win_a) | cut(_win_b) | cut(_slot_cross)) | add(_pole_cap_top) | add(_pole_cap_bot)
+  | mat("Relic_ObsidianCarapace", color=(0.08, 0.10, 0.14), metallic=0.78, roughness=0.22)
+  | smooth(angle=32, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 2. True Helical Sculpted Alien Bronze Containment Ribbons + Grooved Astrolabe Rings
+_helix_rib = tube([
+  (
+    (0.24 + 0.48 * (1.0 - abs(i / 28.0 * 2.0 - 1.0))) * cos((i / 28.0 - 0.5) * 2.3),
+    (0.24 + 0.48 * (1.0 - abs(i / 28.0 * 2.0 - 1.0))) * sin((i / 28.0 - 0.5) * 2.3),
+    (i / 28.0 * 2.0 - 1.0) * 1.44
+  )
+  for i in range(29)
+], r=0.042, segs=12)
+_helical_cage = _helix_rib | radial(4)
+
+# Continuous grooved astrolabe rings (superficial recessed ticks instead of full cuts) + trunnion bosses
+_tick_ring = (box(2.50, 0.06, 0.045, at=(0, 0, 0.042)) | radial(4))
+_ring_outer = pipe(1.18, 1.07, 0.095, segs=64)
+  | bevel(outer_rim, 0.015)
+  | cut(_tick_ring)
+  | rot(32, 18, 0)
+_ring_inner = pipe(0.95, 0.86, 0.080, segs=56)
+  | bevel(outer_rim, 0.012)
+  | rot(-34, -22, 0)
+_equator_band = pipe(0.71, 0.60, 0.11, segs=32, at=(0, 0, 0)) | bevel(outer_rim, 0.018)
+
+bronze_cage = _helical_cage | add(_ring_outer) | add(_ring_inner) | add(_equator_band)
+  | mat("Relic_AlienBronze", color=(0.74, 0.46, 0.24), metallic=0.92, roughness=0.22)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 3. Four Swept Resonator Pylon Arms & Gimbal Mounts Anchored into Carapace
+_arm_profile = extrude2d([
+  (0.48, -0.15), (1.00, -0.27), (1.28, -0.09), (1.35, 0.09),
+  (1.12, 0.27), (0.86, 0.16), (0.48, 0.15)
+], -0.06, 0.06)
+  | rot(90, 0, 0)
+  | cut(cyl(0.065, 0.24, segs=18, rot=(90, 0, 0), at=(0.86, 0, 0.0)))
+_pylon_tower = cyl(0.098, 0.64, segs=12, at=(1.32, 0, 0.0)) | bevel(top_rim, 0.018) | bevel(bottom_rim, 0.018)
+_pylon_fin = box(0.20, 0.036, 0.54, at=(1.42, 0, 0.0)) | bevel(all, 0.008)
+_arm_assy = (_arm_profile | add(_pylon_tower) | add(_pylon_fin)) | rot(0, 0, 45) | radial(4)
+
+# Central axial titanium spindle & upper/lower ring trunnion mounts
+_spindle = cyl(0.060, 2.86, segs=16, at=(0, 0, 0))
+_collar_hi = pipe(0.48, 0.34, 0.13, segs=24, at=(0, 0, 0.72)) | bevel(outer_rim, 0.016)
+_collar_lo = pipe(0.48, 0.34, 0.13, segs=24, at=(0, 0, -0.72)) | bevel(outer_rim, 0.016)
+_gimbal_post = cyl(0.038, 2.34, segs=12, rot=(90, 0, 0)) | rot(32, 18, 0)
+_gimbal_post2 = cyl(0.034, 1.90, segs=12, rot=(0, 90, 0)) | rot(-34, -22, 0)
+
+titanium_struts = _arm_assy | add(_spindle) | add(_collar_hi) | add(_collar_lo) | add(_gimbal_post) | add(_gimbal_post2)
+  | mat("Relic_TitaniumStruts", color=(0.24, 0.28, 0.34), metallic=0.86, roughness=0.34)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 4. Inner Suspended Cyan-Teal Quantum Prism Core + Equatorial Energy Conduit
+_core_crystal = loft([
+  (-0.56, [(0.05, 0), (0, 0.05), (-0.05, 0), (0, -0.05)]),
+  (-0.20, [(0.30, 0.10), (0.10, 0.30), (-0.10, 0.30), (-0.30, 0.10), (-0.30, -0.10), (-0.10, -0.30), (0.10, -0.30), (0.30, -0.10)]),
+  ( 0.00, [(0.39, 0), (0, 0.39), (-0.39, 0), (0, -0.39)]),
+  ( 0.20, [(0.30, 0.10), (0.10, 0.30), (-0.10, 0.30), (-0.30, 0.10), (-0.30, -0.10), (-0.10, -0.30), (0.10, -0.30), (0.30, -0.10)]),
+  ( 0.56, [(0.05, 0), (0, 0.05), (-0.05, 0), (0, -0.05)])
+])
+_plasma_ring = torus(0.73, 0.026, segs=44, at=(0, 0, 0))
+_flute_strip = box(0.045, 0.045, 0.88, at=(0.48, 0, 0.48)) | rot(0, 0, 45) | radial(4)
+_flute_strip_lo = box(0.045, 0.045, 0.88, at=(0.48, 0, -0.48)) | rot(0, 0, 45) | radial(4)
+
+quantum_core = _core_crystal | add(_plasma_ring) | add(_flute_strip) | add(_flute_strip_lo)
+  | mat("Relic_QuantumCore", color=(0.06, 0.94, 0.90), emissive=(0.08, 0.98, 0.94), metallic=0.10, roughness=0.14)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 5. Deep Quantum Violet Beacon Nodes on Pylons & Polar Tips
+_pylon_orb_top = sphere(0.082, segs=18, at=(1.32, 0, 0.35)) | rot(0, 0, 45) | radial(4)
+_pylon_orb_bot = sphere(0.082, segs=18, at=(1.32, 0, -0.35)) | rot(0, 0, 45) | radial(4)
+_apex_orb = sphere(0.092, segs=20, at=(0, 0, 1.88))
+_nadir_orb = sphere(0.092, segs=20, at=(0, 0, -1.88))
+
+violet_nodes = _pylon_orb_top | add(_pylon_orb_bot) | add(_apex_orb) | add(_nadir_orb)
+  | mat("Relic_VoidViolet", color=(0.56, 0.18, 0.98), emissive=(0.62, 0.20, 1.0), metallic=0.12, roughness=0.18)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
