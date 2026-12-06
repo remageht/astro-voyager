@@ -1125,6 +1125,18 @@ if (Test-Path (Join-Path $root 'res/models/recon_drone.obj')) {
     Write-Output 'SKIP: recon_drone & deep_sentinel mesh/PBR checks (asset pack not fetched for this ref)'
 }
 
+# --- Issue #301: Hybrid Forma (Rust/WASM CAD) -> Blender Cycles 2K PBR pipeline & Emergency SOS Beacon Buoy ---
+$formaBeaconSrc = Read-File 'tools/forma/sos_beacon.forma'
+$hybridBeaconGen = Read-File 'tools/build_sos_beacon_hybrid.py'
+Check 'workshop catalog and SceneManager wire sos_beacon' (($appCpp -match '"sos_beacon"') -and ($sceneCpp -match 'res/models/sos_beacon\.obj') -and ($sceneCpp -match 's_sosBeaconModel'))
+Check 'hybrid Forma -> Blender pipeline uses strict Forma CAD and 2K V-flip safe BMP bake' (($formaBeaconSrc -match 'text3d\("SOS"') -and ($hybridBeaconGen -match 'forma-3d') -and ($hybridBeaconGen -match 'bake_pbr\(beacon, base_path, size=2048\)') -and ($hybridBeaconGen -match 'np\.flipud'))
+if (Test-Path (Join-Path $root 'res/models/sos_beacon.obj')) {
+    Check 'sos beacon hybrid 3D mesh and 2K PBR textures exist' ((Count-ObjTriangles 'res/models/sos_beacon.obj') -ge 10000 -and (Test-Path (Join-Path $root 'res/models/sos_beacon_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/sos_beacon_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/sos_beacon_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/sos_beacon_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/sos_beacon_emissive.bmp')))
+    Check 'sos beacon CAD and Cycles showcases exist' ((Test-Path (Join-Path $root 'docs/screens/sos_beacon_forma_cad.png')) -and (Test-Path (Join-Path $root 'docs/screens/sos_beacon_showcase.png')))
+} else {
+    Write-Output 'SKIP: sos_beacon mesh and PBR checks (asset pack not fetched for this ref)'
+}
+
 if ($script:fail -gt 0) { Write-Output ''; Write-Output ($script:fail.ToString() + ' check(s) FAILED'); exit 1 }
 Write-Output ''
 Write-Output 'All checks passed.'

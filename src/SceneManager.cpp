@@ -1449,6 +1449,7 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
           static ObjModel s_jumpgateModel;
           static ObjModel s_reconDroneModel;
           static ObjModel s_deepSentinelModel;
+          static ObjModel s_sosBeaconModel;
           // Asset size, runtime model length and functional district share one
           // table with the layout planner and the capture harness.
           const auto& kColonyAssets = colonyAssetSpecs();
@@ -1520,6 +1521,9 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
 
             s_deepSentinelModel.load("res/models/deep_sentinel.obj");
             s_deepSentinelModel.loadTextures("res/models/deep_sentinel");
+
+            s_sosBeaconModel.load("res/models/sos_beacon.obj");
+            s_sosBeaconModel.loadTextures("res/models/sos_beacon");
 
             for (int i = 0; i < colonyAssetModelCount; ++i) {
               const std::string base =
@@ -2310,15 +2314,16 @@ void SceneManager::render(const Camera& camera, int fbWidth, int fbHeight, float
                     glm::scale(glm::mat4(1.0f), glm::vec3(sc));
                 drawStationObjModel(&relicMesh, prMat, 0.84f, 0.26f,
                                     glm::vec3(0.30f, 0.92f, 0.82f), 8.0f, 0.0f);
-              } else if (s_probeModel.ready()) {
-                // SOS Beacon
-                const float sc = 0.14f;
+              } else if (s_sosBeaconModel.ready() || s_probeModel.ready()) {
+                // SOS Beacon: dedicated Forma->Blender hybrid buoy when present
+                ObjModel& sosMesh = s_sosBeaconModel.ready() ? s_sosBeaconModel : s_probeModel;
+                const float sc = s_sosBeaconModel.ready() ? 0.16f : 0.14f;
                 const glm::vec3 tint(1.0f, 0.42f, 0.22f);
                 const glm::mat4 prMat =
                     glm::translate(glm::mat4(1.0f), evPos) *
                     glm::rotate(glm::mat4(1.0f), spinAng * 0.6f, glm::vec3(0.2f, 1.0f, 0.1f)) *
                     glm::scale(glm::mat4(1.0f), glm::vec3(sc));
-                drawStationObjModel(&s_probeModel, prMat, 0.82f, 0.28f, tint, 8.0f, 0.0f);
+                drawStationObjModel(&sosMesh, prMat, 0.82f, 0.28f, tint, 8.0f, 0.0f);
               }
 
               // Pulsing tactical locator core glow
