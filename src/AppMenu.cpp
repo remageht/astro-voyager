@@ -3224,6 +3224,11 @@ static const WorkshopAssetEntry kWorkshopCatalog[] = {
    "Глубококосмическая интерферометрическая обсерватория с тремя оптическими фермами, криостатом сверхпроводимости и рентгеновским телескопом Вольтера.",
    "Deep-space astrophysical observatory with triple laser interferometer booms, superconducting cryo-bus, and Wolter-I X-ray grazing optics."},
 
+  {"sos_beacon", "Аварийный буй SOS", "Emergency SOS Beacon Buoy", 2,
+   "res/models/sos_beacon.obj", "res/models/sos_beacon", nullptr, 4.2f,
+   "Автономный буй бедствия с титановым ядром, прорезным защитным кожухом, болтовым фланцем, резьбовым РИТЭГ-блоком и импульсным радиомаяком (Forma CAD + Cycles 2K PBR).",
+   "Autonomous distress beacon buoy with titanium pressure core, slotted hazard shroud, bolted flange rings, threaded RTG cartridge, and pulsed SOS emitters (Forma CAD + Cycles 2K PBR)."},
+
   // === 3: Небесные тела и астероиды (Celestial 3 assets) ===
   {"asteroid_1", "Астероид Тип-С (хондрит)", "Asteroid Type-C (Chondrite)", 3,
    "res/models/asteroid_1.obj", "res/models/asteroid", nullptr, 4.5f,

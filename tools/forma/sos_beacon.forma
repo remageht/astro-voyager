@@ -1,0 +1,70 @@
+# Emergency Deep-Space SOS Beacon Buoy - Parametric CAD in Forma-Pipe
+# Forward/Up orientation: Z-up in Forma -> Y-up in OBJ/OpenGL.
+
+# 1. Inner Cryo/Telemetry Pressure Core
+_core = cyl(0.41, 1.32, segs=36, at=(0, 0, 0))
+  | bevel(top_rim, 0.035)
+  | bevel(bottom_rim, 0.035)
+core_hull = _core
+  | mat("Beacon_Titanium", color=(0.56, 0.60, 0.65), metallic=0.86, roughness=0.30)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 2. Slotted Protective Armor Shroud Sleeve + Bolted Flanges
+_sleeve = pipe(0.58, 0.48, 0.92, segs=48, at=(0, 0, 0))
+_slot0 = box(1.32, 0.16, 0.42)
+_slot_cross = (_slot0 | rot(0, 0, 30)) | add(_slot0 | rot(0, 0, 90)) | add(_slot0 | rot(0, 0, 150))
+_flange_ring = pipe(0.69, 0.44, 0.10, segs=48)
+  | cut(cyl(0.028, 0.22, segs=12), at=[(cos(i*pi/6)*0.615, sin(i*pi/6)*0.615, 0) for i in range(12)])
+_flanges = (_flange_ring | move(0, 0, 0.42)) | add(_flange_ring | move(0, 0, -0.42))
+_bolt = cyl(0.024, 0.045, segs=6, at=(0.615, 0, 0.485))
+_bolts_top = _bolt | radial(12)
+_bolts_bot = cyl(0.024, 0.045, segs=6, at=(0.615, 0, -0.485)) | radial(12)
+
+armor_shroud = (_sleeve | cut(_slot_cross)) | add(_flanges) | add(_bolts_top) | add(_bolts_bot)
+  | mat("Beacon_HazardAmber", color=(0.86, 0.44, 0.08), metallic=0.25, roughness=0.42)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 3. Three Stabilizer Bumper Fin Arms (120-deg symmetry at 0, 120, 240 deg)
+_arm_raw = box(0.52, 0.11, 0.66, at=(0.76, 0, -0.04))
+  | bevel(all, 0.014)
+  | cut(cyl(0.09, 0.25, segs=20, rot=(90, 0, 0), at=(0.78, 0, 0.04)))
+  | cut(cyl(0.07, 0.25, segs=20, rot=(90, 0, 0), at=(0.78, 0, -0.16)))
+_mast = cyl(0.022, 0.72, segs=12, at=(0.98, 0, 0.44))
+_placard = box(0.06, 0.46, 0.26) | bevel(all, 0.008) | rot(0, 0, 60) | move(cos(pi/3)*0.58, sin(pi/3)*0.58, 0)
+_placard2 = box(0.06, 0.46, 0.26) | bevel(all, 0.008) | rot(0, 0, -60) | move(cos(-pi/3)*0.58, sin(-pi/3)*0.58, 0)
+stabilizers = ((_arm_raw | add(_mast)) | radial(3)) | add(_placard) | add(_placard2)
+  | mat("Beacon_DarkAlloy", color=(0.11, 0.13, 0.16), metallic=0.82, roughness=0.38)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 4. Helical Threaded Aft RTG Power Cartridge + Radiator Fin Array
+_rtg_body = cyl(0.32, 0.42, segs=32, at=(0, 0, -0.82)) | bevel(bottom_rim, 0.025)
+_rtg_thread = thread(0.28, 0.34, 0.065, 4) | align_z0(-0.76)
+_rtg_fin = box(0.24, 0.026, 0.38) | bevel(all, 0.005) | move(0.38, 0, -0.84)
+rtg_module = _rtg_body | add(_rtg_thread) | add(_rtg_fin | radial(8))
+  | mat("Beacon_GoldMLI", color=(0.72, 0.46, 0.08), metallic=0.92, roughness=0.24)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 5. Forward Telemetry Dome, Dual Distress Strobe Rings & Embossed "SOS" Plaques
+_cap = cone(0.38, 0.22, 0.22, segs=36, at=(0, 0, 0.76))
+_collar = torus(0.36, 0.032, segs=36, at=(0, 0, 0.67))
+_spire = cyl(0.032, 0.56, segs=16, at=(0, 0, 1.08))
+_dish = pipe(0.22, 0.05, 0.05, segs=32, at=(0, 0, 0.92)) | bevel(outer_rim, 0.012)
+telemetry_crown = _cap | add(_collar) | add(_spire) | add(_dish)
+  | mat("Beacon_Ceramic", color=(0.82, 0.84, 0.86), metallic=0.18, roughness=0.45)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+_strobe_top = sphere(0.095, segs=24, at=(0, 0, 1.38))
+_strobe_band = torus(0.43, 0.026, segs=40, at=(0, 0, 0.56))
+_tip_beacon = sphere(0.048, segs=16, at=(0.98, 0, 0.82)) | radial(3)
+distress_beacon = _strobe_top | add(_strobe_band) | add(_tip_beacon)
+  | mat("Beacon_DistressRed", color=(0.98, 0.24, 0.05), emissive=(1.0, 0.22, 0.04), metallic=0.10, roughness=0.18)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# Cyan telemetry band + 3D "SOS" relief badges centered on +/-60 deg clear placards
+_cyan_band = torus(0.44, 0.020, segs=40, at=(0, 0, -0.56))
+_sos_raw = text3d("SOS", height=0.14, depth=0.035) | align(x, center, 0) | align(y, center, 0) | align(z, center, 0)
+_sos_a = _sos_raw | rot(90, 0, 150) | move(cos(pi/3)*0.61, sin(pi/3)*0.61, 0.0)
+_sos_b = _sos_raw | rot(90, 0, 30) | move(cos(-pi/3)*0.61, sin(-pi/3)*0.61, 0.0)
+cyan_telemetry = _cyan_band | add(_sos_a) | add(_sos_b)
+  | mat("Beacon_TelemetryCyan", color=(0.06, 0.78, 0.98), emissive=(0.06, 0.85, 1.0), metallic=0.12, roughness=0.16)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)

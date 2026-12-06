@@ -362,6 +362,7 @@ python tools/download_spacecraft_assets.py --strict
   - `tools/build_interstellar_ark.py` (`ark_ship.obj`, 132 392 треуг., 2K PBR)
   - `tools/build_megastructure_and_bridge.py` (`station_megastructure.obj` 98 696 треуг., `bridge_interior.obj` 24 044 треуг., 2K PBR)
   - `tools/build_new_space_assets.py` (`recon_drone.obj` 19 760 треуг. — автономный БПЛА разведчик периметра 10 км; `deep_sentinel.obj` 24 148 треуг. — астрофизическая интерферометрическая обсерватория-сентинел для глубокого космоса, 2K PBR)
+  - `tools/build_sos_beacon_hybrid.py` + `tools/forma/sos_beacon.forma` (`sos_beacon.obj` — гибридный пайплайн Forma B-rep CAD -> `.glb` -> Blender 5.2 Cycles 2K PBR для аварийного буя бедствия SOS)
 - **Общий атлас материалов**: `asset_atlas.py` с ролями тайлов `masonry`, `siding`, `roof`, `asphalt`.
 
 ## Планетарная инфраструктура колоний (собственные процедурные ассеты)
