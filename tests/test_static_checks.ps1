@@ -1137,6 +1137,24 @@ if (Test-Path (Join-Path $root 'res/models/sos_beacon.obj')) {
     Write-Output 'SKIP: sos_beacon mesh and PBR checks (asset pack not fetched for this ref)'
 }
 
+# --- Issue #303: Hybrid Forma + Blender Trio (relic_probe, colony_pad, sail) ---
+$trioGen = Read-File 'tools/build_trio_hybrid.py'
+$formaRelicSrc = Read-File 'tools/forma/relic_probe.forma'
+$formaPadSrc = Read-File 'tools/forma/colony_pad.forma'
+$formaSailSrc = Read-File 'tools/forma/sail.forma'
+Check 'workshop catalog and SceneManager wire relic_probe with dedicated RelicProbe fallback chain' (($appCpp -match '"relic_probe"') -and ($sceneCpp -match 'res/models/relic_probe\.obj') -and ($sceneCpp -match 's_relicProbeModel'))
+Check 'hybrid trio scripts enforce strict Forma CAD, Z0 pad pivot, and 2K V-flip safe BMP bake' (($formaRelicSrc -match 'relic_carapace') -and ($formaPadSrc -match 'pad_substructure') -and ($formaSailSrc -match 'sail_membrane') -and ($trioGen -match 'forma-3d') -and ($trioGen -match 'ground_z0') -and ($trioGen -match 'np\.flipud'))
+foreach ($trioName in @('relic_probe', 'colony_pad', 'sail')) {
+    $objRel = "res/models/$trioName.obj"
+    if (Test-Path (Join-Path $root $objRel)) {
+        $triMin = 12000
+        Check "$trioName hybrid 3D mesh and 2K PBR textures exist" ((Count-ObjTriangles $objRel) -ge $triMin -and (Test-Path (Join-Path $root "res/models/${trioName}_albedo.bmp")) -and (Test-Path (Join-Path $root "res/models/${trioName}_normal.bmp")) -and (Test-Path (Join-Path $root "res/models/${trioName}_rough.bmp")) -and (Test-Path (Join-Path $root "res/models/${trioName}_metal.bmp")) -and (Test-Path (Join-Path $root "res/models/${trioName}_emissive.bmp")))
+        Check "$trioName CAD and Cycles showcases exist" ((Test-Path (Join-Path $root "docs/screens/${trioName}_forma_cad.png")) -and (Test-Path (Join-Path $root "docs/screens/${trioName}_showcase.png")))
+    } else {
+        Write-Output "SKIP: $trioName mesh and PBR checks (asset pack not fetched for this ref)"
+    }
+}
+
 if ($script:fail -gt 0) { Write-Output ''; Write-Output ($script:fail.ToString() + ' check(s) FAILED'); exit 1 }
 Write-Output ''
 Write-Output 'All checks passed.'

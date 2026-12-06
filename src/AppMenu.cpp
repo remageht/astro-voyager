@@ -2954,8 +2954,8 @@ static const WorkshopAssetEntry kWorkshopCatalog[] = {
 
   {"sail", "Фотонный парусник", "Solar Sail Probe", 0,
    "res/models/sail.obj", "res/models/sail", nullptr, 4.5f,
-   "Беспилотный сверхлегкий зонд с развертываемым дифракционным световым парусом для ускорения давлением солнечного ветра.",
-   "Uncrewed ultralight probe propelled by photon radiation pressure on a deployable diffractive solar sail."},
+   "Беспилотный нанозонд Starshot с шестигранной карбоновой рамой, мембраной из золотого каптона, растяжками и параболическим приёмником пучка лазера (Forma CAD + Cycles 2K PBR).",
+   "Uncrewed Starshot photon probe with perforated carbon hex-truss, iridescent Kapton membrane, hexapod tension stays, and flared laser receiver dish (Forma CAD + Cycles 2K PBR)."},
 
   {"lander", "Посадочный модуль «Альтаир»", "Planetary Lander", 0,
    "res/models/lander.obj", "res/models/lander", nullptr, 4.5f,
@@ -3135,10 +3135,10 @@ static const WorkshopAssetEntry kWorkshopCatalog[] = {
 
   {"colony_pad", "Посадочная площадка", "Surface Landing Pad", 1,
    "res/models/colony_pad.obj", "res/models/colony_pad", nullptr, 4.5f,
-   "Термостойкая монолитная стартово-посадочная платформа с автоматическими заправочными коннекторами и световой разметкой.",
-   "Reinforced landing pad with blast deflector trenches, automated umbilical refuel couplers, and optical nav guidance."},
+   "Восьмиугольная стартово-посадочная платформа с четырьмя газоотводными траншеями, отбойниками тяги, криогенными мачтами заправки и световым кольцом наведения (Forma CAD + Cycles 2K PBR).",
+   "Octagonal launch/landing pad with 4 flame exhaust trenches, blast deflectors, 4 cryogenic umbilical gantry towers, and approach beacon optics (Forma CAD + Cycles 2K PBR)."},
 
-  // === 2: Станции и мегаструктуры (Stations 13 assets) ===
+  // === 2: Станции и мегаструктуры (Stations 14 assets) ===
   {"station", "Орбитальная станция (комплекс)", "Orbital Station Complex", 2,
    "res/models/station.obj", "res/models/station", nullptr, 5.5f,
    "Базовый орбитальный форпост человечества на околоземной и планетарной орбитах. Центр докования и торговли.",
@@ -3228,6 +3228,11 @@ static const WorkshopAssetEntry kWorkshopCatalog[] = {
    "res/models/sos_beacon.obj", "res/models/sos_beacon", nullptr, 4.2f,
    "Автономный буй бедствия с титановым ядром, прорезным защитным кожухом, болтовым фланцем, резьбовым РИТЭГ-блоком и импульсным радиомаяком (Forma CAD + Cycles 2K PBR).",
    "Autonomous distress beacon buoy with titanium pressure core, slotted hazard shroud, bolted flange rings, threaded RTG cartridge, and pulsed SOS emitters (Forma CAD + Cycles 2K PBR)."},
+
+  {"relic_probe", "Реликтовый зонд", "Alien Quantum Relic Probe", 2,
+   "res/models/relic_probe.obj", "res/models/relic_probe", nullptr, 4.8f,
+   "Неизвестный артефакт Предтеч с обсидиановым монолитом, спиральной бронзовой клеткой, гироскопическими кольцами астролябии и подвешенным квантовым кристаллом (Forma CAD + Cycles 2K PBR).",
+   "Unknown precursor artifact with slotted obsidian monolith carapace, helical bronze containment ribs, gyroscopic astrolabe rings, and suspended quantum prism core (Forma CAD + Cycles 2K PBR)."},
 
   // === 3: Небесные тела и астероиды (Celestial 3 assets) ===
   {"asteroid_1", "Астероид Тип-С (хондрит)", "Asteroid Type-C (Chondrite)", 3,
