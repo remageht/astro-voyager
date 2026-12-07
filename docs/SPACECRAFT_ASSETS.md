@@ -364,6 +364,7 @@ python tools/download_spacecraft_assets.py --strict
   - `tools/build_new_space_assets.py` (`recon_drone.obj` 19 760 треуг. — автономный БПЛА разведчик периметра 10 км; `deep_sentinel.obj` 24 148 треуг. — астрофизическая интерферометрическая обсерватория-сентинел для глубокого космоса, 2K PBR)
   - `tools/build_sos_beacon_hybrid.py` + `tools/forma/sos_beacon.forma` (`sos_beacon.obj` — гибридный пайплайн Forma B-rep CAD -> `.glb` -> Blender 5.2 Cycles 2K PBR для аварийного буя бедствия SOS)
   - `tools/build_trio_hybrid.py` + `tools/forma/{relic_probe,colony_pad,sail}.forma` (`relic_probe.obj` 14 678 треуг., `colony_pad.obj` 16 770 треуг., `sail.obj` 13 650 треуг. — гибридный пайплайн Forma CAD -> Blender 5.2 Cycles 2K PBR)
+  - `tools/build_modular_hybrid.py` + `tools/forma/{telescope,station_aurora}.forma` (модульные комплексы с общими 2K UV-атласами: `telescope` / `_body` / `_mirror` = 6 246 треуг., `station_aurora` / `_core` / `_ring` / `_panels` = 31 495 треуг., Z-up)
 - **Общий атлас материалов**: `asset_atlas.py` с ролями тайлов `masonry`, `siding`, `roof`, `asphalt`.
 
 ## Планетарная инфраструктура колоний (собственные процедурные ассеты)

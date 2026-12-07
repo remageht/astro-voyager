@@ -163,9 +163,10 @@ def enhance_imported_materials(obj):
 
         texcoord = nodes.new("ShaderNodeTexCoord")
 
-        # Material-class procedural detail: keep hexagonal Voronoi on foil/obsidian;
-        # use clean brushed micro-grain on machined aerospace alloys & ceramic plates
-        use_cells = ("Kapton" in mat.name) or ("Obsidian" in mat.name)
+        # Material-class procedural detail: hexagonal Voronoi on foil/obsidian,
+        # square solar cell grid on solar panels, brushed grain on machined alloys
+        is_solar = ("Solar" in mat.name)
+        use_cells = ("Kapton" in mat.name) or ("Obsidian" in mat.name) or is_solar
 
         noise = nodes.new("ShaderNodeTexNoise")
         noise.inputs["Scale"].default_value = 68.0 if not use_cells else 38.0
@@ -177,8 +178,15 @@ def enhance_imported_materials(obj):
         if use_cells:
             vor = nodes.new("ShaderNodeTexVoronoi")
             vor.feature = "DISTANCE_TO_EDGE"
-            vor.inputs["Scale"].default_value = 18.0 if "Kapton" in mat.name else 12.0
-            vor.inputs["Randomness"].default_value = 0.08 if "Kapton" in mat.name else 0.35
+            if is_solar:
+                vor.inputs["Scale"].default_value = 6.5
+                vor.inputs["Randomness"].default_value = 0.0
+            elif "Kapton" in mat.name:
+                vor.inputs["Scale"].default_value = 18.0
+                vor.inputs["Randomness"].default_value = 0.08
+            else:
+                vor.inputs["Scale"].default_value = 12.0
+                vor.inputs["Randomness"].default_value = 0.35
             links.new(texcoord.outputs["Object"], vor.inputs["Vector"])
 
             seam_ramp = nodes.new("ShaderNodeValToRGB")
