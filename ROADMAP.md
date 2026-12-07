@@ -22,11 +22,10 @@ cross-platform "AAA-feel" space explorer. AAA here is not a budget claim —
 | **Release Candidate** | `v4.6.0` – `v4.8.0` | Научный спектрометр, радиоэфир экипажа, посадка на планеты, экономика хабов, центрифуга | Завершено (Shipped v4.8.0) |
 | **Alpha Pre-Releases** | `v4.9.0` – `v4.9.4` | Astro-Zettelkasten («Второй Мозг»), синтез Эврики, кассетная дека, реликвия Voyager-1 | Завершено (Shipped v4.9.4) |
 | **Release 1.0 (Grand Universe)** | `v5.0.0` | 22 станции, 8 концовок Мультивселенной, Zero-UI HUD, 3D Оррери, авионика посадки, геймпады & Steam Deck | Завершено (Shipped v5.0.0) |
-| **Stability Patches** | `v5.0.1` – `v5.0.5` | Озвучка экипажа Whisper, тембр Мии/Елены, фикс VRAM-утечек ObjModel, CI Linux runner, синхронизация документации | **Текущий этап (Shipped / In Progress)** |
-| **Stage 6: Exoplanetary Biomes** | `v5.1.0` | Процедурные континентальные биомы, динамическая гидродинамика океанов, автономный научный дрон | Запланировано (Planned) |
-| **Stage 7: Next-Gen Engine** | `v5.2.0` | SPSC lock-free аудио-буфер, RHI слой абстракции (Vulkan/Metal), трассировка путей черных дыр Керра | Запланировано (Planned) |
-| **Stage 8: Beacon Network** | `v5.3.0` | Асинхронный кооператив, квантовые ретрансляторы на планетах, P2P-обмен Zettelkasten, динамические SOS-события | Запланировано (Planned) |
-| **Stage 9: Beyond the Singularity** | `v6.0.0` | Lua/WASM Mod-API, интеграция Steam Workshop, встроенный менеджер модификаций с Hot Reload | Перспектива (Future Target) |
+| **Stability & Release 1.x** | `v5.0.1` – `v5.1.15` | Озвучка Whisper, фикс VRAM-утечек, 3D-интро, Ark, Мастерская, мультиплатформенный CI | Завершено (Shipped) |
+| **Stage 6: Exoplanets & Kerr** | `v5.1.0` – `v5.1.17` | Биомы экзопланет, гидродинамика `oceanGlintGGX`, 10 км разведдрон, спин Керра ($a/M \le 0.998$), события космоса | Завершено (Shipped) |
+| **Stage 7–8: Visual & Colony Synergy** | `v5.2.0` – `v5.3.0` | Гибридный пайплайн **Forma CAD + Blender 5.2** (SOS, Relic Probe, JWST, «Аврора», Sail, Pad), ночные огни колоний, сервис космопортов, опасная телеметрия; RHI/SPSC аудио в развитии | **Текущий этап (Active / v5.3.0)** |
+| **Stage 9: Beyond the Singularity** | `v6.0.0` | Асинхронные P2P-ретрансляторы, SPSC/Vulkan-Metal RHI, Lua/WASM Mod-API и Steam Workshop | Перспектива (Future Target) |
 
 ## Stage 1 — Foundation / Фундамент (v3.4–v3.6)
 
@@ -129,24 +128,24 @@ cross-platform "AAA-feel" space explorer. AAA here is not a budget claim —
 - RU: 22 космические станции и объекта (включая килонову GW170817, сверхновую SN 1987A, приливной разрыв AT2019qiz, Столпы Творения M16), 8 концовок Мультивселенной с 16:9 иллюстрациями и бейджами резонанса, полетный Zero-UI HUD с плавным затуханием, Единый Терминал корабля на 5 вкладок, 3D-карта звездной системы Оррери (`M`) с кеплеровскими орбитами, посадочная авионика (вариометр спуска, радарная проволочная сетка рельефа 8×5, алерт опасного уклона > 15°), бур керна (+250 RP), нативная поддержка геймпадов и Steam Deck, микрофасеточные блики океанов Cook-Torrance GGX, рассеяние Рэлея-Ми, тени облаков и ускорение трассировки лучей.
 
 ### v5.0.1 – v5.0.5 — Stability, Voice Polish & EGM Remediations
-- Status / Статус: **shipped (v5.0.1–v5.0.4) & in progress (v5.0.5)**.
+- Status / Статус: **shipped** / **выпущено**.
 - EN: 24 voiced crew cues and dialogues verified with OpenAI Whisper (0% hallucinations); timbre polish for Dr. Elena Rostova (deep mature astrophysicist, -1.5 semitones F0) and pilot Mia Sato (lively banter and humor); elimination of VRAM texture leaks in ObjModel via texture sharing; complete synchronization of ARCHITECTURE.md and README.md; Linux runner CI stabilization with Ubuntu 24.04 LTS and DNS fallback.
 - RU: 24 озвученные реплики экипажа со 100% верификацией Whisper (0% галлюцинаций); тембральная полировка голоса д-ра Елены Ростовой (-1.5 полутона F0) и живые реплики пилота Мии Сато; устранение утечки VRAM в ObjModel через разделяемые текстуры; полная синхронизация ARCHITECTURE.md и README.md; стабилизация Linux CI раннеров на Ubuntu 24.04 LTS с DNS-фоллбэком.
 
 ## Stage 6 — Exoplanetary Biomes & Surface Hydrology / Экзопланетарные биомы и гидродинамика (v5.1.0)
-- Status / Статус: **planned (Stage 6)** / **запланировано (Stage 6)**.
+- Status / Статус: **shipped (Stage 6)** / **выпущено (включая Hercules-b, Титан, Европу, `oceanGlintGGX` и 10-км разведдрон)**.
 - EN: Procedural continental biomes for terraformed planets (cryovolcanic plains, basalt canyons, hydrocarbon lakes, turquoise archipelagos of Hercules-b); dynamic ocean shoreline froth and water wake upon low-altitude flight; autonomous deployable exploration science drone/rover for scouting anomalies within a 10 km radius of landing touchdown.
 - RU: Процедурные континентальные биомы для терраформированных планет (криовулканические равнины, базальтовые каньоны, метановые озера, бирюзовые архипелаги Hercules-b); динамическая пена прибоя и кильватерный след при бреющем полете над водой; автономный исследовательский дрон/ровер для разведки аномалий в радиусе 10 км от места посадки.
 - Gates: шейдер биомов без просадки фреймрейта (< 0.5 мс на кадр), физика плавучести и приводнения, тест отстыковки и автономного возвращения дрона.
 
-## Stage 7 — Multi-Threaded Rendering & SPSC Lock-Free Audio / Многопоточный рендеринг и бессерверный звук (v5.2.0)
-- Status / Статус: **planned (Stage 7)** / **запланировано (Stage 7)**.
+## Stage 7 — Next-Gen Physics & Audio Architecture / Релятивистская физика Керра и рендеринг (v5.1.17–v5.3.0)
+- Status / Статус: **in progress (Керр $a/M \le 0.998$ с эргосферой и Лензе–Тиррингом выпущены в v5.1.17; Forma CAD + Blender 5.2 гибридные 2K PBR модели и ночные огни колоний — в v5.3.0; SPSC аудио и RHI Vulkan/Metal — в очереди)**.
 - EN: AudioEngine migration to a Single-Producer Single-Consumer (SPSC) lock-free ring buffer, eliminating WASAPI/ALSA mutex contention with the render thread at 144+ Hz; Render Hardware Interface (RHI) modular abstraction layer preparing native Vulkan 1.3 and Metal backends beyond OpenGL 3.3; compute shader path-tracing for rotating Kerr black hole ergospheres with extreme spin $a \to 0.998$.
 - RU: Перевод AudioEngine на безблокировочный кольцевой буфер SPSC (устранение mutex contention между WASAPI/ALSA и рендер-потоком OpenGL на частотах 144+ Гц); модульный слой абстракции RHI (Render Hardware Interface) с подготовкой бэкендов Vulkan 1.3 и Metal в дополнение к OpenGL 3.3; численная трассировка путей для эргосферы вращающейся черной дыры Керра с экстремальным спином $a \to 0.998$.
 - Gates: нулевой оверхед локов в профилировщике на 240 Гц, кроссплатформенная сборка RHI, верификация гравитационного фрейм-дрэггинга Лензе-Тирринга.
 
-## Stage 8 — Galactic Beacon Network & Async Co-op / Сеть маяков и асинхронный кооператив (v5.3.0)
-- Status / Статус: **planned (Stage 8)** / **запланировано (Stage 8)**.
+## Stage 8 — Colony Synergy, Emergent Events & Beacon Network / События космоса, синергия колоний и сеть маяков (v5.3.0)
+- Status / Статус: **in progress (динамические SOS-буи, болиды, реликтовые зонды, сервис космопортов и телеметрия радиации выпущены; квантовые P2P-ретрансляторы запланированы)** / **в разработке**.
 - EN: Asynchronous multiplayer: deployable Quantum Eureka Relays and beacons on planetary landing sites; cryptographic P2P hash sharing of Zettelkasten knowledge graphs, custom player notes, and star charts; dynamic deep space emergent events (automated distress beacons, drifting relic probes, rogue asteroid deflections).
 - RU: Асинхронный мультиплеер: установка квантовых ретрансляторов и маяков Эврики в точках высадки; криптографический P2P-обмен графами мыслей Zettelkasten, заметками пилота и звездными картами; динамические события глубокого космоса (сигналы бедствия SOS, дрейфующие реликтовые зонды, перехват опасных астероидов).
 - Gates: детерминизм сериализации маяков, устойчивость P2P-пакетов без центрального сервера, тесты генератора событий.
