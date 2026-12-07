@@ -1,0 +1,139 @@
+# Aurora Deep Space Station (Modular Suite) - Parametric CAD in Forma-Pipe
+# Exact runtime assembly alignment (SceneManager.cpp dock-aurora, stScale=0.045):
+#   - core_*   -> station_aurora_core.obj   (X,Y in [-1.8, 1.8], Z in [-2.78, 2.87])
+#   - ring_*   -> station_aurora_ring.obj   (X,Y in [-5.46, 5.46], Z in [-0.42, 0.56], spins around Z)
+#   - panels_* -> station_aurora_panels.obj (X in [-9.47, 9.47], Y in [-4.18, 4.18], Z in [-2.09, -1.61])
+#   - Combined -> station_aurora.obj (shared 2K Cycles PBR atlas)
+
+# === MODULE 1: AURORA CORE HUB ===
+
+# Central armored octagonal spine + docked pressure cylinders + centrifuge hub bearing (Z=0)
+_spine = cyl(0.86, 5.10, segs=16, at=(0, 0, 0.04)) | bevel(top_rim, 0.05) | bevel(bottom_rim, 0.05)
+_hub_bearing = pipe(1.52, 0.82, 0.56, segs=48, at=(0, 0, 0.04)) | bevel(outer_rim, 0.04)
+_hab_drum_hi = cyl(1.24, 0.92, segs=24, at=(0, 0, 1.48)) | bevel(top_rim, 0.06) | bevel(bottom_rim, 0.06)
+_hab_drum_lo = cyl(1.16, 0.84, segs=24, at=(0, 0, -1.24)) | bevel(top_rim, 0.05) | bevel(bottom_rim, 0.05)
+
+# Fore & Aft IDA Docking Adapter Caps with bolted collars (Z = +2.85, -2.76)
+_ida_fore = cone(0.76, 0.44, 0.34, segs=24, at=(0, 0, 2.66))
+_ida_aft = cone(0.44, 0.76, 0.34, segs=24, at=(0, 0, -2.58))
+_ida_collar_hi = pipe(0.62, 0.46, 0.14, segs=24, at=(0, 0, 2.82)) | bevel(outer_rim, 0.02)
+_ida_collar_lo = pipe(0.62, 0.46, 0.14, segs=24, at=(0, 0, -2.74)) | bevel(outer_rim, 0.02)
+
+# Rotary SARJ Drum Mounts at Z = -1.85 receiving station_aurora_panels spars at X = +/-1.7
+_sarj_spine = box(3.60, 0.44, 0.44, at=(0, 0, -1.85)) | bevel(all, 0.03)
+_sarj_drum_p = cyl(0.38, 0.42, segs=24) | bevel(all, 0.02) | rot(0, 90, 0) | move(1.62, 0, -1.85)
+_sarj_drum_n = cyl(0.38, 0.42, segs=24) | bevel(all, 0.02) | rot(0, 90, 0) | move(-1.62, 0, -1.85)
+
+core_hull = _spine | add(_hub_bearing) | add(_hab_drum_hi) | add(_hab_drum_lo)
+  | add(_ida_fore) | add(_ida_aft) | add(_ida_collar_hi) | add(_ida_collar_lo)
+  | add(_sarj_spine) | add(_sarj_drum_p) | add(_sarj_drum_n)
+  | mat("Aurora_HullTitanium", color=(0.66, 0.70, 0.75), metallic=0.84, roughness=0.30)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# Four Cryogenic Pressurized Fuel Spheres + Radial Structural Truss Buttresses + Heat Radiators
+_cryo_tank = sphere(0.38, segs=24, at=(1.18, 0, 0.78)) | rot(0, 0, 45) | radial(4)
+_tank_strut = box(0.75, 0.14, 0.14, at=(0.94, 0, 0.78)) | rot(0, 0, 45) | radial(4)
+_rad_fin = box(0.06, 1.48, 0.56, at=(0, 1.06, 1.56)) | bevel(all, 0.012) | radial(4)
+_truss_bar = box(0.14, 0.14, 3.60, at=(0.96, 0, 0.0)) | radial(4)
+
+core_armor = _cryo_tank | add(_tank_strut) | add(_rad_fin) | add(_truss_bar)
+  | mat("Aurora_DarkArmor", color=(0.18, 0.21, 0.26), metallic=0.86, roughness=0.36)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# Core Beacon Rings & Docking Strip Emissives
+_beacon_top = torus(0.56, 0.028, segs=36, at=(0, 0, 2.86))
+_beacon_bot = torus(0.56, 0.028, segs=36, at=(0, 0, -2.78))
+_hab_band_hi = torus(1.255, 0.024, segs=40, at=(0, 0, 1.48))
+_hab_band_lo = torus(1.175, 0.024, segs=40, at=(0, 0, -1.24))
+
+core_lights = _beacon_top | add(_beacon_bot) | add(_hab_band_hi) | add(_hab_band_lo)
+  | mat("Aurora_CyanBeacon", color=(0.08, 0.88, 1.0), emissive=(0.10, 0.92, 1.0), metallic=0.10, roughness=0.16)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+
+# === MODULE 2: SPINNING CENTRIFUGE HABITAT RING ===
+
+# Main Chamfered Octagonal-Profile Centrifuge Ring (revolved closed profile -> zero bevel seam issues)
+# Z spans [-0.41, 0.55], R_inner = 4.62, R_outer = 5.44
+_ring_profile = revolve([
+  (4.62, -0.28),
+  (4.76, -0.41),
+  (5.28, -0.41),
+  (5.44, -0.25),
+  (5.44,  0.39),
+  (5.28,  0.55),
+  (4.76,  0.55),
+  (4.62,  0.39),
+  (4.62, -0.28)
+], segs=64)
+_ring_bulkhead = box(0.98, 0.28, 1.02, at=(5.03, 0, 0.07)) | bevel(all, 0.02) | radial(16)
+
+# Inner Bearing Collar (R_in = 1.44 -> clear fit over hub_bearing)
+_inner_collar = pipe(1.78, 1.44, 0.46, segs=48, at=(0, 0, 0.06))
+
+# Four Aerodynamic Radial Elevator Spokes overlapping cleanly into inner_collar (1.58) and ring (4.86)
+_spoke = box(3.28, 0.34, 0.32, at=(3.22, 0, 0.07))
+  | bevel(all, 0.022)
+  | cut(cyl(0.11, 0.48, segs=16, at=(2.35, 0, 0.07)))
+  | cut(cyl(0.11, 0.48, segs=16, at=(3.15, 0, 0.07)))
+  | cut(cyl(0.11, 0.48, segs=16, at=(3.95, 0, 0.07)))
+_spokes = _spoke | radial(4)
+
+ring_structure = _ring_profile | add(_ring_bulkhead) | add(_inner_collar) | add(_spokes)
+  | mat("Aurora_HullTitanium", color=(0.66, 0.70, 0.75), metallic=0.84, roughness=0.30)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# Panoramic Illuminated Habitat Viewport Strips Along Outer & Inner Centrifuge Walls
+_win_outer = torus(5.45, 0.045, segs=64, at=(0, 0, 0.16))
+_win_outer2 = torus(5.45, 0.045, segs=64, at=(0, 0, -0.02))
+_win_inner = torus(4.61, 0.040, segs=64, at=(0, 0, 0.07))
+
+ring_lights = _win_outer | add(_win_outer2) | add(_win_inner)
+  | mat("Aurora_AmberWindows", color=(1.0, 0.72, 0.24), emissive=(1.0, 0.70, 0.22), metallic=0.10, roughness=0.18)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+
+# === MODULE 3: PERFORATED SARJ SOLAR ARRAY WINGS (replacing 1872-tri legacy block) ===
+
+# Longitudinally symmetric starboard wing (+X in [1.72, 9.45], Y in [-4.16, 4.16], Z in [-2.05, -1.65])
+# Main Perforated Titanium Spine Boom with Triangular/Circular Truss Cutouts
+_wing_boom_p = box(7.72, 0.24, 0.24, at=(5.58, 0, -1.85))
+  | bevel(all, 0.018)
+  | cut(cyl(0.075, 0.36, segs=14, rot=(90, 0, 0), at=(2.40, 0, -1.85)))
+  | cut(cyl(0.075, 0.36, segs=14, rot=(90, 0, 0), at=(3.40, 0, -1.85)))
+  | cut(cyl(0.075, 0.36, segs=14, rot=(90, 0, 0), at=(4.40, 0, -1.85)))
+  | cut(cyl(0.075, 0.36, segs=14, rot=(90, 0, 0), at=(5.40, 0, -1.85)))
+  | cut(cyl(0.075, 0.36, segs=14, rot=(90, 0, 0), at=(6.40, 0, -1.85)))
+  | cut(cyl(0.075, 0.36, segs=14, rot=(90, 0, 0), at=(7.40, 0, -1.85)))
+  | cut(cyl(0.075, 0.36, segs=14, rot=(90, 0, 0), at=(8.40, 0, -1.85)))
+
+# Three Transverse Spreader Yards per Wing Supporting Dual Forward/Aft Blanket Frames
+_yard1_p = box(0.16, 8.24, 0.14, at=(3.05, 0, -1.85)) | bevel(all, 0.012)
+_yard2_p = box(0.16, 8.24, 0.14, at=(5.65, 0, -1.85)) | bevel(all, 0.012)
+_yard3_p = box(0.16, 8.24, 0.14, at=(8.25, 0, -1.85)) | bevel(all, 0.012)
+_wing_tip_p = box(0.32, 0.36, 0.34, at=(9.36, 0, -1.85)) | bevel(all, 0.02)
+_starboard_truss = _wing_boom_p | add(_yard1_p) | add(_yard2_p) | add(_yard3_p) | add(_wing_tip_p)
+
+panels_truss = _starboard_truss | add(_starboard_truss | mirror(x))
+  | mat("Aurora_DarkArmor", color=(0.18, 0.21, 0.26), metallic=0.86, roughness=0.36)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# Eight Independent Tensioned Solar Blanket Arrays (2 bays x 2 sides per wing) with Perimeter Frames
+_bay_in_pos = box(2.38, 3.68, 0.045, at=(4.35, 2.26, -1.85)) | bevel(all, 0.008)
+_bay_in_neg = box(2.38, 3.68, 0.045, at=(4.35, -2.26, -1.85)) | bevel(all, 0.008)
+_bay_out_pos = box(2.38, 3.68, 0.045, at=(6.95, 2.26, -1.85)) | bevel(all, 0.008)
+_bay_out_neg = box(2.38, 3.68, 0.045, at=(6.95, -2.26, -1.85)) | bevel(all, 0.008)
+_bays_starboard = _bay_in_pos | add(_bay_in_neg) | add(_bay_out_pos) | add(_bay_out_neg)
+
+panels_cells = _bays_starboard | add(_bays_starboard | mirror(x))
+  | mat("Aurora_SolarGoldCell", color=(0.10, 0.24, 0.56), metallic=0.72, roughness=0.18)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# Copper Busbars & Wingtip Navigation Beacons (flush within solar panel bay span 3.16..8.14)
+_busbar_p = box(4.92, 0.06, 0.07, at=(5.65, 2.26, -1.85)) | add(box(4.92, 0.06, 0.07, at=(5.65, -2.26, -1.85)))
+_tip_beacon_p = sphere(0.085, segs=16, at=(9.52, 0, -1.85)) | add(sphere(0.06, segs=14, at=(8.25, 4.14, -1.85))) | add(sphere(0.06, segs=14, at=(8.25, -4.14, -1.85)))
+_wing_emissives_p = _tip_beacon_p | add(_busbar_p)
+
+panels_lights = _wing_emissives_p | add(_wing_emissives_p | mirror(x))
+  | mat("Aurora_CyanBeacon", color=(0.08, 0.88, 1.0), emissive=(0.10, 0.92, 1.0), metallic=0.10, roughness=0.16)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)

@@ -1,0 +1,113 @@
+# Modular Space Observatory Telescope (JWST-class) - Parametric CAD in Forma-Pipe
+# Strict convention: centered gimbal joint at (0,0,0) -> LOD0 mirror slew cleanly around body!
+#   - body_*   -> telescope_body.obj (5-layer kite Kapton sunshield + bus + DTA tower + HGA + solar wing)
+#   - mirror_* -> telescope_mirror.obj (18-segment beveled beryllium gold mirror + ISIM + secondary tripod)
+#   - Combined -> telescope.obj
+
+# === PART A: TELESCOPE BODY ===
+
+# 1. Five-Layer Kite/Diamond Kapton Sunshield Membranes (Z in [-0.40, -0.14])
+# Fan profile with delicate step between Kapton foil layers
+def shield_layer(s, zc, thick) = loft([
+  (zc - thick, [(1.06*s, 0.0), (0.08*s, 0.56*s), (-1.00*s, 0.0), (0.08*s, -0.56*s)]),
+  (zc + thick, [(1.05*s, 0.0), (0.08*s, 0.55*s), (-0.99*s, 0.0), (0.08*s, -0.55*s)])
+])
+_s1 = shield_layer(1.00, -0.145, 0.007)
+_s2 = shield_layer(0.97, -0.198, 0.007)
+_s3 = shield_layer(0.94, -0.255, 0.007)
+_s4 = shield_layer(0.91, -0.318, 0.007)
+_s5 = shield_layer(0.88, -0.388, 0.008)
+
+body_sunshield = _s1 | add(_s2) | add(_s3) | add(_s4) | add(_s5)
+  | mat("Telescope_KaptonShield", color=(0.76, 0.64, 0.68), metallic=0.90, roughness=0.20)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 2. Spacecraft Bus, Deployable Tower Assembly (DTA), Spreader Booms & Gimbal Hub
+_bus_box = box(0.56, 0.42, 0.34, at=(-0.06, 0, -0.59)) | bevel(all, 0.024)
+# Telescopic Deployable Tower connecting Bus to Z=0 Gimbal Ball
+_dta_lower = cyl(0.082, 0.34, segs=24, at=(0.0, 0, -0.28)) | bevel(top_rim, 0.01)
+_dta_collar = torus(0.086, 0.014, segs=24, at=(0.0, 0, -0.11))
+_dta_upper = cyl(0.064, 0.16, segs=20, at=(0.0, 0, -0.06))
+_gimbal_ball = sphere(0.078, segs=20, at=(0.0, 0, 0.00))
+
+# Cross-spreader carbon tension booms & sleek corner tensioner posts anchoring the 5 membranes
+_boom_spine = box(2.12, 0.044, 0.044, at=(0.03, 0, -0.415)) | bevel(all, 0.008)
+_boom_wing = box(0.044, 1.12, 0.044, at=(0.08, 0, -0.415)) | bevel(all, 0.008)
+_post_fore = cyl(0.018, 0.28, segs=10, at=(1.02, 0, -0.275))
+_post_aft = cyl(0.018, 0.28, segs=10, at=(-0.96, 0, -0.275))
+_post_l = cyl(0.018, 0.28, segs=10, at=(0.08, 0.535, -0.275))
+_post_r = cyl(0.018, 0.28, segs=10, at=(0.08, -0.535, -0.275))
+
+# Aft solar momentum trim flap attached cleanly to aft spreader tip via rot->move
+_flap_arm = cyl(0.014, 0.18, segs=8) | rot(0, 90, 0) | move(-1.05, 0, -0.39)
+_momentum_flap = box(0.18, 0.30, 0.020) | bevel(all, 0.004) | rot(0, -32, 0) | move(-1.12, 0, -0.44)
+
+# High-Gain Antenna on downward gimbal mast & pair of front star trackers attached to bus
+_hga_mast = cyl(0.018, 0.22, segs=10, at=(-0.12, 0.14, -0.78))
+_hga_dish = (cone(0.13, 0.025, 0.06, segs=24) | rot(25, 0, 0)) | move(-0.12, 0.17, -0.89)
+_st_l = (cyl(0.036, 0.14, segs=12) | rot(0, 62, 0)) | move(0.24, 0.14, -0.54)
+_st_r = (cyl(0.036, 0.14, segs=12) | rot(0, 62, 0)) | move(0.24, -0.14, -0.54)
+_cryo_rad = box(0.28, 0.04, 0.22, at=(-0.35, 0, -0.58)) | bevel(all, 0.008)
+
+body_bus = _bus_box | add(_dta_lower) | add(_dta_collar) | add(_dta_upper) | add(_gimbal_ball)
+  | add(_boom_spine) | add(_boom_wing) | add(_post_fore) | add(_post_aft) | add(_post_l) | add(_post_r)
+  | add(_flap_arm) | add(_momentum_flap) | add(_hga_mast) | add(_hga_dish) | add(_st_l) | add(_st_r) | add(_cryo_rad)
+  | mat("Telescope_BusAlloy", color=(0.17, 0.19, 0.23), metallic=0.84, roughness=0.34)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 3. Deployable Aft Solar Wing Array Connected Solidly to Bus
+_solar_arm = cyl(0.022, 0.46, segs=12) | rot(0, 90, 0) | move(-0.52, 0, -0.60)
+_solar_panel = box(0.46, 0.24, 0.024) | bevel(all, 0.004) | rot(0, 8, 0) | move(-0.80, 0, -0.60)
+
+body_solar = _solar_arm | add(_solar_panel)
+  | mat("Telescope_SolarBlue", color=(0.08, 0.22, 0.52), metallic=0.68, roughness=0.20)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+
+# === PART B: TELESCOPE MIRROR & OPTICS ASSEMBLY ===
+
+# 4. 18 True Beveled Hexagonal Beryllium-Gold Primary Mirror Segments + Secondary Mirror
+_r_hex = 0.092
+_d_hex = 0.172
+_cz = 0.62
+_hex_tile = cyl(_r_hex, 0.036, segs=6) | bevel(all, 0.005) | rot(0, 90, 0)
+
+_pts_ring1 = [(-0.012, _d_hex * sin((i + 0.5) * pi / 3.0), _cz + _d_hex * cos((i + 0.5) * pi / 3.0)) for i in range(6)]
+_pts_ring2_corners = [(0.008, (2.0 * _d_hex) * sin((i + 0.5) * pi / 3.0), _cz + (2.0 * _d_hex) * cos((i + 0.5) * pi / 3.0)) for i in range(6)]
+_pts_ring2_edges = [(0.002, (1.73205 * _d_hex) * sin(i * pi / 3.0), _cz + (1.73205 * _d_hex) * cos(i * pi / 3.0)) for i in range(6)]
+_sec_mirror = cyl(0.092, 0.026, segs=32, rot=(0, 90, 0), at=(0.665, 0, _cz)) | bevel(all, 0.005)
+
+mirror_gold = _sec_mirror
+  | add(_hex_tile, at=_pts_ring1)
+  | add(_hex_tile, at=_pts_ring2_corners)
+  | add(_hex_tile, at=_pts_ring2_edges)
+  | mat("Telescope_GoldBeryllium", color=(0.95, 0.72, 0.14), metallic=0.96, roughness=0.10)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 5. Carbon Backplane Optical Truss + ISIM Aft Instrument Bay + Cassegrain Baffle + Tripod
+# Compact backplane radius 0.34 stays behind the 18-hex crown without protruding past outer hex corners
+_backplane = cyl(0.34, 0.052, segs=6) | bevel(all, 0.008) | rot(0, 90, 0) | move(-0.075, 0, _cz)
+_isim_box = box(0.24, 0.32, 0.40, at=(-0.21, 0, _cz - 0.03)) | bevel(all, 0.018)
+_isim_fin = box(0.03, 0.44, 0.30, at=(-0.31, 0, _cz - 0.02)) | bevel(all, 0.005)
+_neck_col = cyl(0.068, 0.38, segs=20, at=(-0.05, 0, 0.17)) | bevel(all, 0.008)
+_baffle = cone(0.092, 0.056, 0.24, segs=28, rot=(0, 90, 0), at=(0.10, 0, _cz))
+_baffle_bore = cone(0.070, 0.040, 0.28, segs=28, rot=(0, 90, 0), at=(0.11, 0, _cz))
+_baffle_tube = _baffle | cut(_baffle_bore)
+
+_sec_housing = cyl(0.112, 0.052, segs=28, rot=(0, 90, 0), at=(0.688, 0, _cz)) | bevel(all, 0.008)
+_strut_top = tube([(-0.04, 0.0, _cz + 0.34), (0.68, 0.0, _cz + 0.035)], r=0.018, segs=12)
+_strut_bot_l = tube([(-0.04, 0.31, _cz - 0.26), (0.68, 0.035, _cz - 0.03)], r=0.018, segs=12)
+_strut_bot_r = tube([(-0.04, -0.31, _cz - 0.26), (0.68, -0.035, _cz - 0.03)], r=0.018, segs=12)
+
+mirror_truss = _backplane | add(_isim_box) | add(_isim_fin) | add(_neck_col) | add(_baffle_tube)
+  | add(_sec_housing) | add(_strut_top) | add(_strut_bot_l) | add(_strut_bot_r)
+  | mat("Telescope_CarbonCFRP", color=(0.10, 0.11, 0.14), metallic=0.45, roughness=0.38)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)
+
+# 6. Wavefront Sensor Ring & ISIM Cryo Telemetry Node
+_sensor_ring = torus(0.044, 0.010, segs=28, rot=(0, 90, 0), at=(-0.01, 0, _cz))
+_telemetry_dot = sphere(0.022, segs=14, at=(-0.33, 0, _cz + 0.12))
+
+mirror_optics = _sensor_ring | add(_telemetry_dot)
+  | mat("Telescope_SensorCyan", color=(0.10, 0.86, 1.0), emissive=(0.10, 0.90, 1.0), metallic=0.12, roughness=0.16)
+  | smooth(angle=35, weighted=true) | unwrap(angle=45, margin=0.01)

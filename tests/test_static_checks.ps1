@@ -1155,6 +1155,31 @@ foreach ($trioName in @('relic_probe', 'colony_pad', 'sail')) {
     }
 }
 
+# --- Issue #305: Hybrid Modular Suites (Telescope & Aurora Deep Station) ---
+$modGen = Read-File 'tools/build_modular_hybrid.py'
+$formaTelSrc = Read-File 'tools/forma/telescope.forma'
+$formaAurSrc = Read-File 'tools/forma/station_aurora.forma'
+Check 'workshop catalog registers station_aurora_panels and telescope modular parts' (($appCpp -match '"station_aurora_panels"') -and ($appCpp -match '"telescope_mirror"') -and ($appCpp -match '"telescope_body"'))
+Check 'hybrid modular pipeline uses shared 2K UV packing and strict Forma CAD' (($formaTelSrc -match 'mirror_gold') -and ($formaAurSrc -match 'panels_truss') -and ($modGen -match 'smart_project') -and ($modGen -match 'bake_pbr'))
+$modularSuites = @(
+    @{ Suite = 'telescope'; MinTris = 5000; Parts = @('telescope', 'telescope_body', 'telescope_mirror') },
+    @{ Suite = 'station_aurora'; MinTris = 25000; Parts = @('station_aurora', 'station_aurora_core', 'station_aurora_ring', 'station_aurora_panels') }
+)
+foreach ($ms in $modularSuites) {
+    $suite = $ms.Suite
+    $mergedObj = "res/models/$suite.obj"
+    if (Test-Path (Join-Path $root $mergedObj)) {
+        $allPartsPresent = $true
+        foreach ($part in $ms.Parts) {
+            if (-not (Test-Path (Join-Path $root "res/models/$part.obj"))) { $allPartsPresent = $false }
+        }
+        Check "$suite modular OBJs and shared 2K PBR atlas exist" ($allPartsPresent -and ((Count-ObjTriangles $mergedObj) -ge $ms.MinTris) -and (Test-Path (Join-Path $root "res/models/${suite}_albedo.bmp")) -and (Test-Path (Join-Path $root "res/models/${suite}_normal.bmp")) -and (Test-Path (Join-Path $root "res/models/${suite}_rough.bmp")) -and (Test-Path (Join-Path $root "res/models/${suite}_metal.bmp")) -and (Test-Path (Join-Path $root "res/models/${suite}_emissive.bmp")))
+        Check "$suite CAD and Cycles showcases exist" ((Test-Path (Join-Path $root "docs/screens/${suite}_forma_cad.png")) -and (Test-Path (Join-Path $root "docs/screens/${suite}_showcase.png")))
+    } else {
+        Write-Output "SKIP: $suite modular mesh and PBR checks (asset pack not fetched for this ref)"
+    }
+}
+
 if ($script:fail -gt 0) { Write-Output ''; Write-Output ($script:fail.ToString() + ' check(s) FAILED'); exit 1 }
 Write-Output ''
 Write-Output 'All checks passed.'
