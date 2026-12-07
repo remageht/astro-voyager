@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added / Добавлено (v5.3.0 Synergy & Hybrid Forma CAD + Blender 5.2 Pipeline)
+- EN: **Hybrid Forma 0.4.5 B-rep CAD → Blender 5.2 Cycles 2K PBR pipeline** (`tools/build_sos_beacon_hybrid.py`, `tools/build_trio_hybrid.py`, `tools/build_modular_hybrid.py`) delivering new **Emergency SOS Beacon** (`sos_beacon.obj`), **Alien Quantum Relic Probe** (`relic_probe.obj`), remastered **Colony Landing Pad** (`colony_pad.obj`, `Z >= 0.0`), **Starshot Solar Sail** (`sail.obj`), and shared-UV modular suites for the **18-segment JWST Space Telescope** (`telescope*`) and **Aurora Deep Station** (`station_aurora*`, including lightened `station_aurora_panels.obj`).
+- RU: **Гибридный пайплайн Forma 0.4.5 B-rep CAD → Blender 5.2 Cycles 2K PBR**: созданы **Аварийный буй SOS** (`sos_beacon.obj`), **Реликтовый зонд Предтеч** (`relic_probe.obj`), ремастеры **посадочной площадки** (`colony_pad.obj`), **фотонного парусника Starshot** (`sail.obj`) и модульные комплексы с общими 2K-атласами — **18-сегментный телескоп JWST** (`telescope*`) и **станция «Аврора»** (`station_aurora*`, включая крылья `station_aurora_panels.obj`).
+- EN: **Visual, Physics & Colony Synergy** (PR #298): localized night-side colony lights (`u_ColonyBeacon`), high-energy radiation/tidal telemetry harvesting (`+25 RP` per 8s + ScienceOfficer XP), spaceport medical/repair service multipliers (`1.25x–1.60x`) and officer recovery.
+- RU: **Синергия визуала, физики и колоний** (PR #298): ночные огни колонизированных поселений (`u_ColonyBeacon`), сбор опасной радиационной/приливной телеметрии (`+25 RP` и XP Научного офицера), ускоренный сервис космопортов (`1.25×–1.60×`) и восстановление экипажа.
+- EN/RU: **Knowledge Base & Docs Overhaul** — updated official GitHub Wiki (9 pages including *Pilot Guide & Controls*, *Colonies, Crew & Space Events*, *Workshop & 3D Pipeline*, *Kerr Optics* and *8 Multiverse Endings*) and synchronized `README.md` / `ROADMAP.md`.
+
 ## 5.1.17 (2026-12-03)
 
 ## What's new / Что нового
