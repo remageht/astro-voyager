@@ -841,6 +841,16 @@ bool colonyCanResupply(const ColonyStages& stages, const std::string& worldId) {
   return colonyStages()[st - 1].allowsResupply;
 }
 
+float colonySupportServiceMultiplier(const ColonyStages& stages, const std::string& worldId) {
+  if (!colonyCanResupply(stages, worldId)) return 0.0f;
+  const int st = colonyStage(stages, worldId);
+  float mul = 1.0f;
+  if (st >= 11) mul += 0.25f;  // medical loop & clinics active
+  if (st >= 16) mul += 0.15f;  // regional spaceport logistics
+  if (st >= 20) mul += 0.20f;  // orbital arcology service docks
+  return mul;
+}
+
 ColonyUpgradeResult advanceColony(ColonyStages& stages, const std::string& id,
                                  int scannedCount, int& researchPoints) {
   if (!colonyWorld(id)) return ColonyUpgradeResult::UnknownWorld;

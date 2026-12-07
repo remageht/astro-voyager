@@ -84,6 +84,7 @@ class ShipCrewRoster {
   // Начисление опыта экипажу за действия (сканы, прыжки, ремонт):
   void addExperience(int amount, const std::string& reason = "");
   void gainXp(CrewPost post, int amount);
+  void recoverAtSpaceport(float dt, float serviceMultiplier);
   int assignedCount() const { return static_cast<int>(m_assigned.size()); }
 
   // Резерв специалистов корабля:

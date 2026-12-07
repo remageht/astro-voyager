@@ -43,6 +43,7 @@ uniform int u_HasEarthMap;
 // v5.1.0: Stage 6 Exoplanetary Biomes & Ocean Hydrodynamics
 uniform float u_Terraform;
 uniform vec4 u_Wake;  // xyz = spin-local unit vector under skimming craft, w = intensity 0..1
+uniform vec4 u_ColonyBeacon;  // xyz = colony anchor normal in body space, w = stage factor 0..1
 
 float oceanGlintGGX(vec3 n, vec3 sunDir, vec3 viewDir, float rough) {
   vec3 H = normalize(sunDir + viewDir);
@@ -645,6 +646,17 @@ void main() {
     float cc = fbm3(sp * 14.0 + u_Seed);
     float cities = smoothstep(0.62, 0.8, cc) * land;
     col += vec3(1.0, 0.75, 0.42) * cities * night * u_Clouds * 2.2;
+    if (u_ColonyBeacon.w > 0.005) {
+      float beaconDot = dot(spN, normalize(u_ColonyBeacon.xyz));
+      float angDist = acos(clamp(beaconDot, -1.0, 1.0));
+      float capMask = 1.0 - smoothstep(0.04, 0.28, angDist);
+      float padCore = 1.0 - smoothstep(0.008, 0.032, angDist);
+      float grid = smoothstep(0.46, 0.72, fbm3(sp * 38.0 + u_Seed * 2.1));
+      float settleNight = 1.0 - smoothstep(-0.02, 0.14, diff);
+      float pulse = 0.90 + 0.10 * sin(u_Time * 2.2 + angDist * 28.0);
+      vec3 beaconCol = vec3(1.0, 0.72, 0.34) * (grid * capMask * 1.45 + padCore * 1.8);
+      col += beaconCol * settleNight * u_ColonyBeacon.w * pulse;
+    }
     // Exoplanet / Titan hydrocarbon / terraformed ocean GGX glint & low-alt hydro wake
     if (u_Clouds > 0.05 || u_Body == 12 || u_Body == 13 || u_Terraform > 0.20) {
       float seaRough = (u_Body == 13) ? 0.10 : 0.16;

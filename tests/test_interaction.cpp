@@ -693,6 +693,31 @@ int main() {
     }
   }
 
+  // Test 23: High-energy radiation & tidal telemetry risk-reward harvesting.
+  {
+    astro::ShipState st;
+    st.shield = 50.0f;
+    float accum = 0.0f;
+    if (astro::ship::radiationTelemetryStep(st, 4.0f, false, accum) != 0 || accum != 0.0f) {
+      std::cerr << "Test 23 failed: safe space should not harvest telemetry\n";
+      return 1;
+    }
+    if (astro::ship::radiationTelemetryStep(st, 5.0f, true, accum) != 0 || accum < 4.9f) {
+      std::cerr << "Test 23 failed: partial radiation exposure must accumulate\n";
+      return 1;
+    }
+    const int rp = astro::ship::radiationTelemetryStep(st, 3.5f, true, accum);
+    if (rp != 25 || accum >= 1.0f) {
+      std::cerr << "Test 23 failed: expected +25 RP after 8s radiation exposure\n";
+      return 1;
+    }
+    st.shield = 0.5f;
+    if (astro::ship::radiationTelemetryStep(st, 10.0f, true, accum) != 0) {
+      std::cerr << "Test 23 failed: depleted shield must disable telemetry harvest\n";
+      return 1;
+    }
+  }
+
   std::cout << "All BlackHoleInteraction tests passed!\n";
   return 0;
 }

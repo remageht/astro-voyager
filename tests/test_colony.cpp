@@ -485,6 +485,28 @@ int main() {
     std::cout << "PASS: Test 10 functional district layout\n";
   }
 
-  std::cout << "[test_colony] ALL 10 TESTS PASSED!\n";
+  // Test 11: orbital support service multiplier scales with medical and spaceport tiers.
+  {
+    ColonyStages st;
+    st["mars"] = 10;
+    if (colonySupportServiceMultiplier(st, "mars") != 0.0f) {
+      std::cerr << "Test 11 failed: pre-spaceport colony must not grant resupply multiplier\n";
+      return 1;
+    }
+    st["mars"] = 14;
+    const float m14 = colonySupportServiceMultiplier(st, "mars");
+    st["mars"] = 16;
+    const float m16 = colonySupportServiceMultiplier(st, "mars");
+    st["mars"] = 20;
+    const float m20 = colonySupportServiceMultiplier(st, "mars");
+    if (m14 < 1.24f || m16 <= m14 || m20 <= m16 || m20 < 1.59f) {
+      std::cerr << "Test 11 failed: unexpected support multipliers "
+                << m14 << " / " << m16 << " / " << m20 << "\n";
+      return 1;
+    }
+    std::cout << "PASS: Test 11 colony orbital support multiplier\n";
+  }
+
+  std::cout << "[test_colony] ALL 11 TESTS PASSED!\n";
   return 0;
 }
