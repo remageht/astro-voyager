@@ -13,6 +13,12 @@ function Read-File($rel) {
     Get-Content -LiteralPath (Join-Path $root $rel) -Raw -Encoding UTF8
 }
 
+# Атласы пака теперь PNG (tools/convert_bmp_to_png.py): существование карты
+# засчитывается по .png или по исходному .bmp.
+function Test-Tex([string]$relNoExt) {
+    (Test-Path (Join-Path $root "$relNoExt.png")) -or (Test-Path (Join-Path $root "$relNoExt.bmp"))
+}
+
 function Read-GlobSources($pattern) {
     $files = Get-ChildItem -Path (Join-Path $root 'src') -Filter $pattern -File | Sort-Object Name
     ($files | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
@@ -985,11 +991,11 @@ if ($hasModelPack) {
     Check 'warp bubble high-poly mesh exceeds 20k triangles' ((Count-ObjFaces 'res/models/warp_bubble.obj') -ge 20000)
     Check 'warp drive vis high-poly mesh exceeds 30k triangles' ((Count-ObjFaces 'res/models/warp_drive_vis.obj') -ge 30000)
     Check 'warp tunnel high-poly mesh exceeds 10k triangles' ((Count-ObjFaces 'res/models/warp_tunnel.obj') -ge 10000)
-    Check 'probe PBR texture maps exist' ((Test-Path (Join-Path $root 'res/models/probe_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/probe_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/probe_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/probe_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/probe_emissive.bmp')))
-    Check 'asteroid PBR texture maps exist' ((Test-Path (Join-Path $root 'res/models/asteroid_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/asteroid_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/asteroid_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/asteroid_metal.bmp')))
-    Check 'warp bubble PBR texture maps exist' ((Test-Path (Join-Path $root 'res/models/warp_bubble_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_bubble_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_bubble_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_bubble_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_bubble_emissive.bmp')))
-    Check 'warp drive vis PBR texture maps exist' ((Test-Path (Join-Path $root 'res/models/warp_drive_vis_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_drive_vis_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_drive_vis_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_drive_vis_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_drive_vis_emissive.bmp')))
-    Check 'warp tunnel PBR texture maps exist' ((Test-Path (Join-Path $root 'res/models/warp_tunnel_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_tunnel_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_tunnel_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_tunnel_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/warp_tunnel_emissive.bmp')))
+    Check 'probe PBR texture maps exist' ((Test-Tex 'res/models/probe_albedo') -and (Test-Tex 'res/models/probe_normal') -and (Test-Tex 'res/models/probe_rough') -and (Test-Tex 'res/models/probe_metal') -and (Test-Tex 'res/models/probe_emissive'))
+    Check 'asteroid PBR texture maps exist' ((Test-Tex 'res/models/asteroid_albedo') -and (Test-Tex 'res/models/asteroid_normal') -and (Test-Tex 'res/models/asteroid_rough') -and (Test-Tex 'res/models/asteroid_metal'))
+    Check 'warp bubble PBR texture maps exist' ((Test-Tex 'res/models/warp_bubble_albedo') -and (Test-Tex 'res/models/warp_bubble_normal') -and (Test-Tex 'res/models/warp_bubble_rough') -and (Test-Tex 'res/models/warp_bubble_metal') -and (Test-Tex 'res/models/warp_bubble_emissive'))
+    Check 'warp drive vis PBR texture maps exist' ((Test-Tex 'res/models/warp_drive_vis_albedo') -and (Test-Tex 'res/models/warp_drive_vis_normal') -and (Test-Tex 'res/models/warp_drive_vis_rough') -and (Test-Tex 'res/models/warp_drive_vis_metal') -and (Test-Tex 'res/models/warp_drive_vis_emissive'))
+    Check 'warp tunnel PBR texture maps exist' ((Test-Tex 'res/models/warp_tunnel_albedo') -and (Test-Tex 'res/models/warp_tunnel_normal') -and (Test-Tex 'res/models/warp_tunnel_rough') -and (Test-Tex 'res/models/warp_tunnel_metal') -and (Test-Tex 'res/models/warp_tunnel_emissive'))
 } else {
     Write-Output 'SKIP: 14 high-poly mesh and PBR map checks (asset pack not fetched for this ref)'
 }
@@ -997,7 +1003,7 @@ if ($hasModelPack) {
 $hasRingShipRemaster = Test-Path (Join-Path $root 'res/models/ring_ship_remaster.meta')
 if ($hasModelPack -and $hasRingShipRemaster) {
     Check 'ring ship MCP remaster exceeds 60k triangles' ((Count-ObjFaces 'res/models/ring_ship.obj') -ge 60000)
-    Check 'ring ship MCP remaster PBR maps exist' ((Test-Path (Join-Path $root 'res/models/ring_ship_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/ring_ship_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/ring_ship_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/ring_ship_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/ring_ship_emissive.bmp')))
+    Check 'ring ship MCP remaster PBR maps exist' ((Test-Tex 'res/models/ring_ship_albedo') -and (Test-Tex 'res/models/ring_ship_normal') -and (Test-Tex 'res/models/ring_ship_rough') -and (Test-Tex 'res/models/ring_ship_metal') -and (Test-Tex 'res/models/ring_ship_emissive'))
 } elseif ($hasModelPack) {
     Write-Output 'SKIP: 2 Ring Ship MCP remaster checks (asset pack predates the remaster)'
 }
@@ -1071,8 +1077,8 @@ Check 'AppGL routes active intro through 3D renderer' (($appCpp -match 'renderIn
 Check 'AppGL exposes six-phase intro capture and CLI' (($appCpp -match 'int AppGL::captureIntroCheck') -and ($appCpp -match 'intro_%02d\.png') -and ((Read-File 'src/main.cpp') -match '--capture-intro'))
 Check 'test_intro_cinematic registered in CMakeLists and ASTRO_TEST_TARGETS' (($cmakeTxt -match 'test_intro_cinematic') -and (Test-Path 'tests/test_intro_cinematic.cpp'))
 if ($hasModelPack) {
-    Check 'orbital megastructure 3D mesh and PBR textures exist' ((Test-Path (Join-Path $root 'res/models/station_megastructure.obj')) -and (Test-Path (Join-Path $root 'res/models/station_megastructure_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/station_megastructure_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/station_megastructure_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/station_megastructure_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/station_megastructure_emissive.bmp')))
-    Check 'bridge interior 3D mesh and PBR textures exist' ((Test-Path (Join-Path $root 'res/models/bridge_interior.obj')) -and (Test-Path (Join-Path $root 'res/models/bridge_interior_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/bridge_interior_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/bridge_interior_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/bridge_interior_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/bridge_interior_emissive.bmp')))
+    Check 'orbital megastructure 3D mesh and PBR textures exist' ((Test-Path (Join-Path $root 'res/models/station_megastructure.obj')) -and (Test-Tex 'res/models/station_megastructure_albedo') -and (Test-Tex 'res/models/station_megastructure_normal') -and (Test-Tex 'res/models/station_megastructure_rough') -and (Test-Tex 'res/models/station_megastructure_metal') -and (Test-Tex 'res/models/station_megastructure_emissive'))
+    Check 'bridge interior 3D mesh and PBR textures exist' ((Test-Path (Join-Path $root 'res/models/bridge_interior.obj')) -and (Test-Tex 'res/models/bridge_interior_albedo') -and (Test-Tex 'res/models/bridge_interior_normal') -and (Test-Tex 'res/models/bridge_interior_rough') -and (Test-Tex 'res/models/bridge_interior_metal') -and (Test-Tex 'res/models/bridge_interior_emissive'))
 } else {
     Write-Output 'SKIP: 2 intro mesh and PBR map checks (asset pack not fetched for this ref)'
 }
@@ -1098,7 +1104,7 @@ Check 'ark scalar PBR passes clear albedo links' (($arkGenerator -match 'link\.t
 Check 'ark docking petals avoid collapsing bevels' (($arkGenerator -match 'create_docking_port_apas') -and ($arkGenerator -match 'modifier\.type == "BEVEL"') -and ($arkGenerator -match 'dock\.modifiers\.remove'))
 if (Test-Path (Join-Path $root 'res/models/ark_ship.obj')) {
     Check 'ark ship remastered mesh exceeds 100k triangles' ((Count-ObjTriangles 'res/models/ark_ship.obj') -ge 100000)
-    Check 'ark ship 3D mesh and PBR textures exist' ((Test-Path (Join-Path $root 'res/models/ark_ship.obj')) -and (Test-Path (Join-Path $root 'res/models/ark_ship_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/ark_ship_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/ark_ship_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/ark_ship_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/ark_ship_emissive.bmp')))
+    Check 'ark ship 3D mesh and PBR textures exist' ((Test-Path (Join-Path $root 'res/models/ark_ship.obj')) -and (Test-Tex 'res/models/ark_ship_albedo') -and (Test-Tex 'res/models/ark_ship_normal') -and (Test-Tex 'res/models/ark_ship_rough') -and (Test-Tex 'res/models/ark_ship_metal') -and (Test-Tex 'res/models/ark_ship_emissive'))
     Check 'ark remastered showcase exists' (Test-Path (Join-Path $root 'docs/screens/ark_ship_showcase.png'))
     Check 'ark engine close-up exists' (Test-Path (Join-Path $root 'docs/screens/ark_ship_engines.png'))
 } else {
@@ -1139,8 +1145,8 @@ Check 'new space asset generator builds recon_drone and deep_sentinel with 2K ba
 if (Test-Path (Join-Path $root 'res/models/recon_drone.obj')) {
     Check 'bridge interior remastered mesh exceeds 15k triangles' ((Count-ObjTriangles 'res/models/bridge_interior.obj') -ge 15000)
     Check 'orbital megastructure remastered mesh exceeds 80k triangles' ((Count-ObjTriangles 'res/models/station_megastructure.obj') -ge 80000)
-    Check 'recon drone 3D mesh and PBR textures exist' ((Count-ObjTriangles 'res/models/recon_drone.obj') -ge 15000 -and (Test-Path (Join-Path $root 'res/models/recon_drone_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/recon_drone_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/recon_drone_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/recon_drone_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/recon_drone_emissive.bmp')))
-    Check 'deep sentinel 3D mesh and PBR textures exist' ((Count-ObjTriangles 'res/models/deep_sentinel.obj') -ge 20000 -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/deep_sentinel_emissive.bmp')))
+    Check 'recon drone 3D mesh and PBR textures exist' ((Count-ObjTriangles 'res/models/recon_drone.obj') -ge 15000 -and (Test-Tex 'res/models/recon_drone_albedo') -and (Test-Tex 'res/models/recon_drone_normal') -and (Test-Tex 'res/models/recon_drone_rough') -and (Test-Tex 'res/models/recon_drone_metal') -and (Test-Tex 'res/models/recon_drone_emissive'))
+    Check 'deep sentinel 3D mesh and PBR textures exist' ((Count-ObjTriangles 'res/models/deep_sentinel.obj') -ge 20000 -and (Test-Tex 'res/models/deep_sentinel_albedo') -and (Test-Tex 'res/models/deep_sentinel_normal') -and (Test-Tex 'res/models/deep_sentinel_rough') -and (Test-Tex 'res/models/deep_sentinel_metal') -and (Test-Tex 'res/models/deep_sentinel_emissive'))
     Check 'new space asset showcases exist' ((Test-Path (Join-Path $root 'docs/screens/recon_drone_showcase.png')) -and (Test-Path (Join-Path $root 'docs/screens/deep_sentinel_showcase.png')))
 } else {
     Write-Output 'SKIP: recon_drone & deep_sentinel mesh/PBR checks (asset pack not fetched for this ref)'
@@ -1152,7 +1158,7 @@ $hybridBeaconGen = Read-File 'tools/build_sos_beacon_hybrid.py'
 Check 'workshop catalog and SceneManager wire sos_beacon' (($appCpp -match '"sos_beacon"') -and ($sceneCpp -match 'res/models/sos_beacon\.obj') -and ($sceneCpp -match 's_sosBeaconModel'))
 Check 'hybrid Forma -> Blender pipeline uses strict Forma CAD and 2K V-flip safe BMP bake' (($formaBeaconSrc -match 'text3d\("SOS"') -and ($hybridBeaconGen -match 'forma-3d') -and ($hybridBeaconGen -match 'bake_pbr\(beacon, base_path, size=2048\)') -and ($hybridBeaconGen -match 'np\.flipud'))
 if (Test-Path (Join-Path $root 'res/models/sos_beacon.obj')) {
-    Check 'sos beacon hybrid 3D mesh and 2K PBR textures exist' ((Count-ObjTriangles 'res/models/sos_beacon.obj') -ge 10000 -and (Test-Path (Join-Path $root 'res/models/sos_beacon_albedo.bmp')) -and (Test-Path (Join-Path $root 'res/models/sos_beacon_normal.bmp')) -and (Test-Path (Join-Path $root 'res/models/sos_beacon_rough.bmp')) -and (Test-Path (Join-Path $root 'res/models/sos_beacon_metal.bmp')) -and (Test-Path (Join-Path $root 'res/models/sos_beacon_emissive.bmp')))
+    Check 'sos beacon hybrid 3D mesh and 2K PBR textures exist' ((Count-ObjTriangles 'res/models/sos_beacon.obj') -ge 10000 -and (Test-Tex 'res/models/sos_beacon_albedo') -and (Test-Tex 'res/models/sos_beacon_normal') -and (Test-Tex 'res/models/sos_beacon_rough') -and (Test-Tex 'res/models/sos_beacon_metal') -and (Test-Tex 'res/models/sos_beacon_emissive'))
     Check 'sos beacon CAD and Cycles showcases exist' ((Test-Path (Join-Path $root 'docs/screens/sos_beacon_forma_cad.png')) -and (Test-Path (Join-Path $root 'docs/screens/sos_beacon_showcase.png')))
 } else {
     Write-Output 'SKIP: sos_beacon mesh and PBR checks (asset pack not fetched for this ref)'
@@ -1169,7 +1175,7 @@ foreach ($trioName in @('relic_probe', 'colony_pad', 'sail')) {
     $objRel = "res/models/$trioName.obj"
     if (Test-Path (Join-Path $root $objRel)) {
         $triMin = 12000
-        Check "$trioName hybrid 3D mesh and 2K PBR textures exist" ((Count-ObjTriangles $objRel) -ge $triMin -and (Test-Path (Join-Path $root "res/models/${trioName}_albedo.bmp")) -and (Test-Path (Join-Path $root "res/models/${trioName}_normal.bmp")) -and (Test-Path (Join-Path $root "res/models/${trioName}_rough.bmp")) -and (Test-Path (Join-Path $root "res/models/${trioName}_metal.bmp")) -and (Test-Path (Join-Path $root "res/models/${trioName}_emissive.bmp")))
+        Check "$trioName hybrid 3D mesh and 2K PBR textures exist" ((Count-ObjTriangles $objRel) -ge $triMin -and (Test-Tex "res/models/${trioName}_albedo") -and (Test-Tex "res/models/${trioName}_normal") -and (Test-Tex "res/models/${trioName}_rough") -and (Test-Tex "res/models/${trioName}_metal") -and (Test-Tex "res/models/${trioName}_emissive"))
         Check "$trioName CAD and Cycles showcases exist" ((Test-Path (Join-Path $root "docs/screens/${trioName}_forma_cad.png")) -and (Test-Path (Join-Path $root "docs/screens/${trioName}_showcase.png")))
     } else {
         Write-Output "SKIP: $trioName mesh and PBR checks (asset pack not fetched for this ref)"
@@ -1194,7 +1200,7 @@ foreach ($ms in $modularSuites) {
         foreach ($part in $ms.Parts) {
             if (-not (Test-Path (Join-Path $root "res/models/$part.obj"))) { $allPartsPresent = $false }
         }
-        Check "$suite modular OBJs and shared 2K PBR atlas exist" ($allPartsPresent -and ((Count-ObjTriangles $mergedObj) -ge $ms.MinTris) -and (Test-Path (Join-Path $root "res/models/${suite}_albedo.bmp")) -and (Test-Path (Join-Path $root "res/models/${suite}_normal.bmp")) -and (Test-Path (Join-Path $root "res/models/${suite}_rough.bmp")) -and (Test-Path (Join-Path $root "res/models/${suite}_metal.bmp")) -and (Test-Path (Join-Path $root "res/models/${suite}_emissive.bmp")))
+        Check "$suite modular OBJs and shared 2K PBR atlas exist" ($allPartsPresent -and ((Count-ObjTriangles $mergedObj) -ge $ms.MinTris) -and (Test-Tex "res/models/${suite}_albedo") -and (Test-Tex "res/models/${suite}_normal") -and (Test-Tex "res/models/${suite}_rough") -and (Test-Tex "res/models/${suite}_metal") -and (Test-Tex "res/models/${suite}_emissive"))
         Check "$suite CAD and Cycles showcases exist" ((Test-Path (Join-Path $root "docs/screens/${suite}_forma_cad.png")) -and (Test-Path (Join-Path $root "docs/screens/${suite}_showcase.png")))
     } else {
         Write-Output "SKIP: $suite modular mesh and PBR checks (asset pack not fetched for this ref)"

@@ -70,7 +70,23 @@ if (-not $ok) {
 Write-Host '    extracting...'
 Push-Location $tmp
 try {
-  tar -xf $pattern -C $DestRoot
+  # GNU tar на Linux zip не читает ("does not look like a tar archive"):
+  # распознаём zip по магии PK и распаковываем через python3 zipfile.
+  $zipPath = Join-Path $tmp $pattern
+  $head = [IO.File]::ReadAllBytes($zipPath)[0..3]
+  $isZip = ($head[0] -eq 0x50 -and $head[1] -eq 0x4B -and $head[2] -eq 0x03 -and $head[3] -eq 0x04)
+  if ($isZip) {
+    $py = Get-Command python3 -ErrorAction SilentlyContinue
+    if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
+    if ($py) {
+      & $py.Source -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" $zipPath $DestRoot
+      if ($LASTEXITCODE -ne 0) { throw "zipfile extraction failed ($LASTEXITCODE)" }
+    } else {
+      tar -xf $pattern -C $DestRoot
+    }
+  } else {
+    tar -xf $pattern -C $DestRoot
+  }
 } finally {
   Pop-Location
 }
