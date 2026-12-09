@@ -403,7 +403,9 @@ jobs:
   release:
     name: Create & Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
-    needs: [build, docker, build-macos-gl, build-windows-gl, build-appimage]
+    # Legacy `build`/`docker` не гейтят релиз: их macos-нога регулярно
+    # отменяется пулом macOS-раннеров (#241), а артефакты собирают GL-джобы.
+    needs: [build-macos-gl, build-windows-gl, build-appimage]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
