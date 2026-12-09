@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <string>
@@ -172,7 +173,11 @@ class SceneManager {
   void applyPreset(PerfPreset preset);
   void setPreset(PerfPreset preset) { m_preset = preset; }
 
-  void setExposure(float e) { m_exposure = e; }
+  void setExposure(float e) {
+    // Кламп против выжженного кадра: фото-слайдер позволял до 4.0, после
+    // чего сцена уходила в бело-голубую пересветку на всю сессию.
+    m_exposure = std::clamp(e, 0.15f, 2.0f);
+  }
   float getExposure() const { return m_exposure; }
   // === v3.6.0: сглаживание из настроек (Off/FXAA у пост-стека).
   void setFxaa(bool on) { m_postFx.setFxaa(on); }

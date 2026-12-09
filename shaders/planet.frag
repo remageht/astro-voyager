@@ -713,7 +713,10 @@ void main() {
       vec3 rayleighScatt = rimColor * opticalDepth * rayleighPhase * (0.2 + diff);
       vec3 mieScatt = vec3(1.0, 0.96, 0.88) * opticalDepth * (miePhase * 12.5) * 0.18 * diff;
       vec3 sunsetScatt = sunsetColor * opticalDepth * termTwi * (0.85 + 0.45 * clamp(u_Clouds, 0.0, 1.0));
-      col += (rayleighScatt + mieScatt + sunsetScatt) * rimGain;
+      // Мягкий лимит: вблизи планеты (стыковка) рассеяние на лимбе уходило
+      // в HDR-пересветку и выжигало весь кадр в бело-голубой цвет.
+      vec3 scatt = (rayleighScatt + mieScatt + sunsetScatt) * rimGain;
+      col += scatt / (1.0 + 0.35 * length(scatt));
     } else {
       float atmRim = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
       col += rimColor * atmRim * (0.25 + diff) * rimGain;

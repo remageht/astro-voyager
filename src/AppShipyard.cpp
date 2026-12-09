@@ -373,6 +373,9 @@ void AppGL::drawDockingHud(int fbWidth, int fbHeight) {
 
 void AppGL::startDockSequence(const std::string& dockId) {
   if (m_dockAnimState != DockAnimState::None || m_ship.isDocked) return;
+  // Карты закрываем: иначе оrrery/экспедиция остаются поверх верфи (наслоение панелей).
+  m_orreryMapOpen = false;
+  m_expeditionMapOpen = false;
   m_dockTargetId = dockId;
   m_dockStartPos = m_camera.position;
   m_dockStartYaw = m_camera.yaw;
@@ -522,6 +525,8 @@ void AppGL::dockAtStation(const std::string& dockId) {
   m_ship.hull = 100.0f;
   m_shipVel = Vec3();
   m_ship.gravVel = Vec3();
+  m_orreryMapOpen = false;
+  m_expeditionMapOpen = false;
   m_shipyardOpen = true;
   m_audio.playEgorkaVoice(AudioEngine::EgorkaVoiceCue::DockOk);
 

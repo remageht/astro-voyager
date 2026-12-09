@@ -790,6 +790,14 @@ int AppGL::run() {
     if (m_loadingScreen.isActive() && m_loadingScreen.phase() != LoadingPhase::ColdBoot &&
         !m_entryVideoSeq.isActive() && m_loadingGateFrames < 3) {
       ++m_loadingGateFrames;
+      if (m_loadingGateFrames == 2) {
+        // Warmup-кадр: рендерим сцену без swap — ленивые загрузки моделей/
+        // текстур и компиляции шейдеров этого кадра проходят под уже
+        // показанным экраном загрузки, а не застывшим кадром анимации.
+        m_sceneManager->render(m_renderCam, fbWidth, fbHeight, currentTime);
+        m_window->pollEvents();
+        continue;
+      }
       glViewport(0, 0, fbWidth, fbHeight);
       glClearColor(0.008f, 0.016f, 0.024f, 1.0f);
       glClear(GL_COLOR_BUFFER_BIT);
@@ -3029,7 +3037,7 @@ void AppGL::drawPhotoPopup() {
     ImGui::Separator();
 
     float expNow = m_sceneManager->getExposure();
-    if (ImGui::SliderFloat("Exposure", &expNow, 0.2f, 4.0f, "%.2f")) {
+    if (ImGui::SliderFloat("Exposure", &expNow, 0.15f, 2.0f, "%.2f")) {
       m_sceneManager->setExposure(expNow);
     }
 

@@ -1356,7 +1356,9 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   // Время копится только пока рисуется hero, поэтому при повторных
   // входах в меню за сессию подсказки не возвращаются.
   static float s_heroKeyElapsed = 0.0f;
-  s_heroKeyElapsed += ImGui::GetIO().DeltaTime;
+  // В harness-е время пинится (s_harnessPinFps): подсказки не гаснут,
+  // иначе кадр menu.png недетерминирован между прогонами.
+  if (!s_harnessPinFps) s_heroKeyElapsed += ImGui::GetIO().DeltaTime;
   const float heroKeyAlpha = std::clamp((6.5f - s_heroKeyElapsed) / 1.5f, 0.0f, 1.0f);
   ImGui::SetWindowFontScale(compact ? 1.26f : 1.34f);
 
@@ -1540,7 +1542,9 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
     if (routeCardH >= 44.0f) {
       const ImVec2 cp(leftMargin, routeCardY);
       const ImVec2 cp1(leftMargin + contentW, routeCardY + routeCardH);
-      const float animT = static_cast<float>(ImGui::GetTime());
+      // В harness-е анимации карточки пинятся: иначе sweep/pulse/orbit по
+      // реальному GetTime() делают кадр menu.png недетерминированным.
+      const float animT = s_harnessPinFps ? 0.0f : static_cast<float>(ImGui::GetTime());
       const float pulse = 0.5f + 0.5f * std::sin(animT * 1.8f);
       const bool cardHot = m_menuHoverSignal > 0.0f;
       const bool slimCard = routeCardH < fullCardH - 4.0f;  // полная схема не влезает
