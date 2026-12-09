@@ -19,7 +19,7 @@
   Путь к собранному exe. По умолчанию ищется build-gl/Release/astro-voyager.exe.
 
 .PARAMETER SkipModels
-  Не класть res/models (модели весят ~850 МБ) — лёгкий вариант.
+  Не класть res/models (модели + BMP-атласы весят гигабайты) — лёгкий вариант.
 
 .PARAMETER Zip
   Дополнительно упаковать папку в .zip.
@@ -84,7 +84,25 @@ if (-not $SkipModels) {
   $models = Join-Path $repoRoot 'res\models'
   if (Test-Path $models) {
     Write-Host "    copying res/models (this can take a while)..."
-    Copy-Item -LiteralPath $models -Destination (Join-Path $OutputDir 'res\models') -Recurse
+    # Рантайм грузит только .obj/.bmp/.mtl (ObjModel); *.glb не используется.
+    # warp_drive_alcubierre/kimi — внешние эксперименты вне каталога мастерской
+    # и сцен (используется только warp_drive_vis): ~390 МБ мёртвого веса.
+    $excludeStems = @('warp_drive_alcubierre', 'warp_drive_kimi')
+    $modelsDest = Join-Path $OutputDir 'res\models'
+    New-Item -ItemType Directory -Force -Path $modelsDest | Out-Null
+    Get-ChildItem -LiteralPath $models -File | Where-Object {
+      $f = $_
+      $f.Extension -ne '.glb' -and
+      -not ($excludeStems | Where-Object { $f.Name -like "$_*" }) -and
+      # PNG-версия атласа есть (tools/convert_bmp_to_png.py) — BMP не нужен:
+      # загрузчик предпочитает .png, а вес пака падает в разы.
+      ($f.Extension -ne '.bmp' -or -not (Test-Path -LiteralPath (Join-Path $models ($f.BaseName + '.png'))))
+    } | ForEach-Object {
+      Copy-Item -LiteralPath $_.FullName -Destination $modelsDest
+    }
+    Get-ChildItem -LiteralPath $models -Directory | ForEach-Object {
+      Copy-Item -LiteralPath $_.FullName -Destination $modelsDest -Recurse
+    }
   } else {
     Write-Warning "res/models not found - the build will run without 3D models."
   }

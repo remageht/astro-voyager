@@ -517,6 +517,11 @@ class AppGL {
   float m_workshopLightAngle = 45.0f;
   float m_workshopLightIntensity = 2.0f;
   ObjModel m_workshopModel;
+  // Rect канваса мастерской из прошлого кадра (ImGui screen coords, top-left).
+  float m_workshopCanvasX = 0.0f;
+  float m_workshopCanvasY = 0.0f;
+  float m_workshopCanvasW = 0.0f;
+  float m_workshopCanvasH = 0.0f;
   std::unique_ptr<Shader> m_workshopShader;
   bool m_workshopShaderTried = false;
   bool m_workshopModelLoaded = false;
@@ -777,6 +782,8 @@ class AppGL {
   int m_aaMode = 1;      // 0 Off, 1 FXAA (PostFX)
   bool m_prevWPressed = false;
   bool m_prevXPressed = false;
+  bool m_prevJumpPressed = false;  // Enter: прыжок к цели экспедиции (updateWarp)
+  int m_loadingGateFrames = 0;     // кадры-гейт экрана загрузки до тяжёлого первого рендера сцены
   bool m_prevLBracketPressed = false;
   bool m_prevRBracketPressed = false;
   float m_warpShakePhase = 0.0f;

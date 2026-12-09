@@ -720,7 +720,7 @@ Check 'AppGL has drawVoiceCatalogPage declaration' ((Read-File 'src/AppGL.h') -m
 Check 'AppGL implements drawVoiceCatalogPage' ($appCpp -match 'void AppGL::drawVoiceCatalogPage\(float areaH\)')
 Check 'AppGL archive groups voice catalog, help and release notes' (($appCpp -match 'АРХИВ И КОДЕКС') -and ($appCpp -match 'КАТАЛОГ ГОЛОСОВ ЭКИПАЖА') -and ($appCpp -match 'БОРТОВАЯ СПРАВКА И УПРАВЛЕНИЕ') -and ($appCpp -match 'ПРИМЕЧАНИЯ К ВЫПУСКУ'))
 Check 'menu back navigation uses parent page stack' ($appCpp -match 'void AppGL::menuGoBack')
-Check 'archive overlays remain above the menu' (($appCpp -match 'if \(m_storyOpen\) drawStoryPanel\(\);') -and ($appCpp -match 'if \(m_codexOpen\) drawCodex\(\);'))
+Check 'archive overlays stay on the archive page only' (($appCpp -match 'if \(m_storyOpen && m_menuPage == 5\) drawStoryPanel\(\);') -and ($appCpp -match 'if \(m_codexOpen && m_menuPage == 5\) drawCodex\(\);'))
 Check 'menu escape closes overlays before back navigation' ($appCpp -match 'if \(!closeTopModal\(\)\)')
 Check 'menu typography pairs readable body and technical heading fonts' (($appCpp -match 'segoeui\.ttf') -and ($appCpp -match 'bahnschrift\.ttf') -and ((Read-File 'src/AppGL.h') -match 'm_headingFont'))
 Check 'main menu uses cinematic serif display and italic tagline fonts' (($appCpp -match 'georgiab\.ttf') -and ($appCpp -match 'georgiai\.ttf') -and ($appCpp -match 'segoeuisl\.ttf') -and ((Read-File 'src/AppGL.h') -match 'm_mainMenuTitleFont') -and ((Read-File 'src/AppGL.h') -match 'm_mainMenuTaglineFont'))
@@ -774,6 +774,27 @@ Check 'native menu regression logs motion, outside-mask and exact loop differenc
 Check 'native menu regression verifies scenic motion, ship immobility and repeat selection' (($menuCapture -match 'ship-changed') -and ($menuCapture -match 'Repeat selection') -and ($menuCapture -match '\boutsideMask\s*==\s*0\b') -and ($menuCapture -match '\bshipChanged\s*==\s*0\b') -and ($menuCapture -match '\brepeatChecks\s*==\s*10\b'))
 Check 'menu backdrop and disk mask retain aspect-ratio cover crop' (($menuFrag -match 'uniform\s+float\s+u_BgAspect\s*;') -and ($menuFrag -match '\bvec2\s+coverScale\s*=') -and ($menuFrag -match '\bimageUv\s*=[^;]*\bcoverScale\b') -and ($menuFrag -match 'texture\s*\(\s*u_BgTex\s*,\s*imageUv\s*\)'))
 Check 'main menu route card is animated with status pulse and orbital glyph' (($appCpp -match 'routeCardY') -and ($appCpp -match 'std::sin\(animT \* 1\.8f\)') -and ($appCpp -match 'orbitAngle = animT \* 0\.9f') -and ($appCpp -match 'std::sin\(orbitAngle\)') -and ($appCpp -match 'std::fmod\(animT \* 46\.0f') -and ($appCpp -match 'cardHot'))
+Check 'route card fits compact heights instead of being silently dropped' (($appCpp -match 'availCardH') -and ($appCpp -match 'routeCardH >= 44\.0f') -and ($appCpp -match 'desiredCardH'))
+Check 'non-primary menu actions render their subtitle hint' (($appCpp -match 'subtitle \? 3\.0f \+ ssz\.y') -and ($appCpp -match 'IM_COL32\(176, 198, 214, 220\)'))
+Check 'menu action hover state is smoothed per item' (($appCpp -match 'storage->GetFloat\(itemId') -and ($appCpp -match 'hot \+= \(hotTarget - hot\)') -and ($appCpp -match 'storage->SetFloat\(itemId, hot\)'))
+Check 'keycaps are tall enough for the main menu font' (($appCpp -match 'const float h = 20\.0f;') -and ($appCpp -match 'ImGui::Dummy\(ImVec2\(total, 20\.0f\)\)'))
+Check 'hero keycaps fade out after appearing at startup' (($appCpp -match 's_heroKeyElapsed') -and ($appCpp -match 'heroKeyAlpha = std::clamp\(\(6\.5f - s_heroKeyElapsed\) / 1\.5f') -and ($appCpp -match 'const float kha = std::max\(keyHintAlpha, hot \* 0\.85f\);'))
+Check 'menu tabs live on a separate bar above the terminal window' (($appCpp -match '##MenuTabs') -and ($appCpp -match 'const float tabsBarH = 48\.0f;') -and ($appCpp -match 'blockLeftX, blockTopY') -and ($appCpp -notmatch 'showBrandSub'))
+Check 'back row sizes to content and shows keyboard focus' (($appCpp -match 'std::min\(std::max\(availW, 180\.0f\), 340\.0f\)') -and ($appCpp -match 'const bool focused = ImGui::IsItemFocused\(\);\s+const bool held'))
+Check 'workshop chips size to their labels instead of clipping them' (($appCpp -match 'drawCategoryChip') -and ($appCpp -match 'std::max\(52\.0f, ts\.x \+ 12\.0f\)'))
+Check 'nav rows are borderless text at rest with soft hover fill' (($appCpp -match 'dl->AddRectFilled\(p0, p1, rowFill, 8\.0f\)') -and ($appCpp -notmatch 'IM_COL32\(10, 18, 28, 140\)') -and ($appCpp -match 'SetWindowFontScale\(compact \? 1\.26f : 1\.34f\)'))
+Check 'settings expose quick volume mouse and quality controls first' (($appCpp -match 'QUICK SETTINGS') -and ($appCpp -match '##quickVol') -and ($appCpp -match '##quickSens') -and ($appCpp -match 'PushID\("quickPresets"\)'))
+Check 'intro spline camera up is guarded against zero-length normalize' (($introCpp = Read-File 'src/IntroCinematicDirector.cpp') -and ($introCpp -match 'const float upLen = glm::length\(upInterp\);') -and ($introCpp -match 'upLen > 1e-6f'))
+Check 'release notes name the current version in page and modal' (($appCpp -match [regex]::Escape('Что нового (v5.1.17)')) -and ($appCpp -notmatch [regex]::Escape('Что нового (v4.8.0)')) -and ($appCpp -notmatch 'full commercial AAA release'))
+Check 'readme model counts match the measured pack' (($readme -match '67%20Workshop%20%2F%2083%20OBJ') -and ($readme -notmatch '73 карточки'))
+Check 'release doc describes current CI artifacts and store checklist' (($relDoc = Read-File 'docs/RELEASE.md') -and ($relDoc -match 'windows-x86_64-portable\.zip') -and ($relDoc -match 'fetch-assets\.ps1') -and ($relDoc -match 'Чеклист первого релиза'))
+Check 'search folds cyrillic case in helpers and voice filter' (($uiHelpers = Read-File 'src/AppUiHelpers.h') -and ($uiHelpers -match 'casefoldUtf8') -and ($appCpp -match 'detail::casefoldUtf8\(m_voiceSearchFilter\)'))
+Check 'codex category headers follow UI locale' (($appCpp -match 'categoriesEn') -and ($appCpp -match 'uiRu\(cat\.c_str\(\), categoriesEn\[catIdx\]\.c_str\(\)\)'))
+Check 'expedition map action row wraps instead of clipping' (($appCpp -match 'sameLineOrWrap') -and (($appCpp -split 'sameLineOrWrap').Count -ge 5))
+Check 'model atlases prefer png with bmp fallback and portable skips bmp' (($objCpp = Read-File 'src/ObjModel.cpp') -and ($objCpp -match 'stbi_load\(pngPath') -and (Test-Path (Join-Path $root 'tools\convert_bmp_to_png.py')) -and (($portable = Read-File 'packaging/build-portable.ps1') -match "BaseName \+ '\.png'"))
+Check 'enter jumps to the expedition objective and hints stop promising J jump' (($appCpp -match 'm_prevJumpPressed') -and ($appCpp -match 'getActiveObjectiveStationId\(\)') -and ($appCpp -notmatch 'J: прыжок'))
+Check 'loading screen covers new game and post-video transitions' (($appCpp -match 'startNewGameWarp') -and ($appCpp -match 'startContinueWarp'))
+Check 'loading gate presents before the first heavy scene frame' (($appCpp -match 'm_loadingGateFrames < 3') -and ($appCpp -match 'phase\(\) != LoadingPhase::ColdBoot'))
 Check 'menu shader applies hover parallax before video sampling and keeps disk live' (($menuFrag -match 'uniform\s+float\s+u_Hover\s*;') -and ($menuFrag -match 'uniform\s+int\s+u_HoverKind\s*;') -and ($menuFrag -match 'u_HoverKind == 3') -and ($menuFrag -match 'hoverClamp > 0\.001') -and ($menuFrag.IndexOf('hoverClamp > 0.001') -lt $menuFrag.IndexOf('texture(u_DiskVideo')) -and ($menuFrag -notmatch '(?m)^\s*color\s*=\s*texture\s*\(\s*u_BgTex'))
 Check 'menu buttons have animated sheen, pulse and press feedback' (($appCpp -match 'std::sin\(tAnim \* 2\.4f\)') -and ($appCpp -match 'std::fmod\(tAnim \* 96\.0f') -and ($appCpp -match 'std::fmod\(tAnim \* 74\.0f') -and ($appCpp -match 'if \(held\) \{') -and ($appCpp -match 'AddRectFilledMultiColor'))
 Check 'AppGL feeds smoothed hover signal into the menu shader' (($appCpp -match 'm_menuHoverSignal') -and ($appCpp -match 'm_menuHover \+= \(hoverTarget - m_menuHover\)') -and ($appCpp -match 'setUniform1f\("u_Hover", m_menuHover\)') -and ($appCpp -match 'setUniform1i\("u_HoverKind", m_menuHoverKind\)'))
@@ -888,7 +909,7 @@ Check 'dreadnought documented' (($readme -match 'Mining Dreadnought \(4\)') -and
 Check 'menu keyboard shortcuts remain wired' (($appCpp -match 'SetItemDefaultFocus') -and ($appCpp -match 'ImGuiKey_N') -and ($appCpp -match 'ImGuiKey_F') -and ($appCpp -match 'ImGuiKey_S') -and ($appCpp -match 'ImGuiKey_A') -and ($appCpp -match 'GLFW_KEY_I'))
 Check 'menu UI centralizes accent color in menuui::kAccentU32' (($appCpp -match '(const|constexpr)\s+ImU32\s+kAccentU32\s*=\s*IM_COL32\(') -and ($appCpp -match '(?s)accentAlpha\(int a\).*kAccentU32'))
 Check 'menu status avoids duplicating warp briefing line' (($appCpp -match 'contSubtitle') -and ($appCpp -notmatch 'drawFlightBriefingCard') -and ($appCpp -notmatch 'CURRENT EXPEDITION'))
-Check 'main menu section labels are enlarged and tracked' ($appCpp -match 'labelSize = ImGui::GetFontSize\(\) \* 1\.15f')
+Check 'main menu section labels are enlarged and tracked' ($appCpp -match 'labelSize = ImGui::GetFontSize\(\) \* 1\.25f')
 Check 'menu timers advance once per frame' ([regex]::Matches($appCpp, 'm_radarLockTimer \+= io\.DeltaTime').Count -eq 1)
 Check 'CRT timelines retain real-time pacing after single timer update' (($appCpp -match 'if \(t >= 0\.10f\) return;') -and ($appCpp -match 'm_menuBootTimer >= 0\.20f') -and ($appCpp -match 'm_menuCloseTimer >= 0\.09f'))
 Check 'captureMenuCheck verifies interactive button hover and hero elements' (($appCpp -match 'Menu hero elements: hover-diff=') -and ($appCpp -match 'menu_hover_btn01\.png'))
@@ -991,20 +1012,14 @@ Check 'ship vertex shader has u_Explode uniform and displacement logic' (($shipV
 Check 'menu fragment shader has u_DimFactor uniform and dimming math' (($menuFrag -match 'uniform float u_DimFactor;') -and ($menuFrag -match 'u_DimFactor > 0\.0'))
 Check 'AppGL declares workshop backdrop mode and exploded view fields' (($appH -match 'm_workshopBackdropMode = 0;') -and ($appH -match 'm_workshopExplode = 0\.0f;') -and ($appH -match 'm_workshopExplodeAnim = false;'))
 Check 'AppGL implements workshop dark studio clearing and backdrop dimmer' (($appCpp -match 'glClearColor\(0\.024f, 0\.028f, 0\.038f, 1\.0f\)') -and ($appCpp -match 'dimFactor = 0\.15f') -and ($appCpp -match 'u_DimFactor'))
-$workshopToolbarIdx = $appCpp.IndexOf('WorkshopSubsystem::DockingPort, subBtnW);')
-$workshopCanvasIdx = $appCpp.IndexOf('ImGui::InvisibleButton("##WorkshopCanvas"')
+$workshopToolbarIdx = $appCpp.IndexOf('WorkshopSubsystem::DockingPort}')
+$workshopCanvasIdx = $appCpp.IndexOf('const float canvasTopY')
 Check 'workshop subsystem toolbar precedes the orbit canvas' (($workshopToolbarIdx -ge 0) -and ($workshopCanvasIdx -gt $workshopToolbarIdx))
 # Issue #259: the orbit hit area must not sit on top of the focus buttons.
-$workshopToolbarY = [regex]::Match($appCpp, 'SetCursorPos\(ImVec2\(10\.0f,\s*([0-9]+(?:\.[0-9]+)?)f\)\);\s*auto drawSubsystemBtn').Groups[1].Value
-$workshopCanvasY = [regex]::Match($appCpp, 'SetCursorPos\(ImVec2\(0\.0f,\s*([0-9]+(?:\.[0-9]+)?)f\)\);\s*ImGui::InvisibleButton\("##WorkshopCanvas"').Groups[1].Value
-if ($workshopToolbarY -and $workshopCanvasY) {
-    $toolbarBottom = [double]$workshopToolbarY + 22.0
-    $canvasTop = [double]$workshopCanvasY
-    Check 'workshop orbit canvas clears the subsystem toolbar' ($canvasTop -ge $toolbarBottom)
-} else {
-    Check 'workshop orbit canvas clears the subsystem toolbar' $false
-}
-Check 'workshop orbit canvas ends above the bottom action bar' (($appCpp -match '##WorkshopCanvas",\s*ImVec2\(canvasW,\s*std::max\(40\.0f,\s*colAreaH - 110\.0f\)\)') -and ($appCpp -match 'SetCursorPos\(ImVec2\(10\.0f,\s*colAreaH - 34\.0f\)\)'))
+# Тулбар автоширины: при переносе на две строки канвас сдвигается (70 -> 96),
+# поэтому топ канваса — переменная, а не литерал.
+Check 'workshop orbit canvas clears the subsystem toolbar' (($appCpp -match 'const float canvasTopY = \(subRows > 1\) \? 96\.0f : 70\.0f;') -and ($appCpp -match 'SetCursorPos\(ImVec2\(0\.0f, canvasTopY\)\)'))
+Check 'workshop orbit canvas ends above the bottom action bar' (($appCpp -match 'colAreaH - 40\.0f - canvasTopY') -and ($appCpp -match 'SetCursorPos\(ImVec2\(10\.0f,\s*colAreaH - 34\.0f\)\)'))
 Check 'workshop uses the full PBR lighting path' ($appCpp -match 'm_workshopShader->setUniform1f\("u_StationPbr", 0\.0f\)')
 Check 'AppGL passes u_Explode to workshop shader and provides UI slider' (($appCpp -match 'm_workshopShader->setUniform1f\("u_Explode", m_workshopExplode\)') -and ($appCpp -match 'Explode Dist') -and ($appCpp -match 'm_workshopExplodeAnim'))
 Check 'LodSystem defines 3-tier station LOD levels and distance thresholds' (($lodH -match 'enum class StationLodLevel') -and ($lodH -match 'LOD0_Close') -and ($lodH -match 'LOD1_Medium') -and ($lodH -match 'LOD2_Far') -and ($lodH -match 'kStationLod0Threshold') -and ($lodH -match 'kStationLod1Threshold') -and ($lodH -match 'kStationLodCullDistance'))
@@ -1044,6 +1059,12 @@ $introCpp = Read-File 'src/IntroCinematicDirector.cpp'
 
 Check 'IntroCinematicDirector.h declares IntroPhase and spline director' (($introH -match 'enum class IntroPhase') -and ($introH -match 'VoidDrift') -and ($introH -match 'WarpBurst') -and ($introH -match 'MegastructureReveal') -and ($introH -match 'BridgeEnter') -and ($introH -match 'TitleGlory') -and ($introH -match 'class IntroCinematicDirector'))
 Check 'IntroCinematicDirector.cpp implements time-aware Hermite spline and drawHUD' (($introCpp -match 'hermite') -and ($introCpp -match 'evaluateSpline') -and ($introCpp -match 'drawHUD') -and ($introCpp -match 'TitleGlory') -and ($introCpp -match 'consumeWarpBoomTrigger'))
+Check 'skipped intro stops its audio and freezes director triggers' (($appCpp -match '(?s)void AppGL::invalidateVideoSlide\(\) \{[^}]{0,300}m_audio\.stopFileVoices\(\)') -and ($introCpp -match 'if \(ImGui::IsMouseClicked\(0\)\) skip\(\)') -and ($introCpp -match 'Во время fade таймер не двигаем') -and ($appCpp -match 'if \(ImGui::IsMouseClicked\(0\)\) \{\s+stopIntroPlayback\(\)'))
+Check 'menu navigation closes story and codex overlays' (($appCpp -match '(?s)void AppGL::menuGoBack\(\) \{\s+m_storyOpen = false;') -and ($appCpp -match 'if \(m_storyOpen && m_menuPage == 5\) drawStoryPanel\(\)') -and ($appCpp -match 'if \(m_codexOpen && m_menuPage == 5\) drawCodex\(\)'))
+Check 'workshop 3D renders into the center canvas rect' (($appCpp -match 'm_workshopCanvasW') -and ($appCpp -match 'glScissor\(viewX, viewY, viewW, viewH\)') -and ($appCpp -match 'float aspect = static_cast<float>\(viewW\) / static_cast<float>\(viewH\);'))
+Check 'voice search filter applies on every catalog tab' (($appCpp -match 'if \(!matchesFilter\(e\)\) \{') -and ($appCpp -match 'const float scrollH = areaH - 142\.0f;') -and ($appCpp -notmatch 'if \(m_voiceCatalogTab == 3\) \{\s+ImGui::Spacing\(\);\s+ImGui::SetNextItemWidth\(260'))
+Check 'graphics preset buttons show the active preset' (($appCpp -match 'presetBtn\("Ultra", presetNow == PerfPreset::Ultra') -and ($appCpp -match 'presetBtn\("Fast", presetNow == PerfPreset::Low') -and ($appCpp -match 'SetWindowFontScale\(1\.06f\);  // базовый масштаб'))
+Check 'help content is localized and grouped' (($appCpp -match 'КАМЕРА И ИНТЕРФЕЙС') -and ($appCpp -match 'WASD — движение') -and ($appCpp -notmatch 'BulletText\("WASD move'))
 Check 'intro camera avoids stop-start easing and high-frequency drift' (($introCpp -match 'Time-aware central tangents') -and ($introCpp -notmatch 'driftX') -and ($introCpp -notmatch 'm_camRoll \+= std::sin'))
 Check 'SceneManager implements dedicated 3D intro renderer' (($sceneH -match 'void renderIntro') -and ($sceneCpp -match 'void SceneManager::renderIntro') -and ($sceneCpp -match 'res/models/warp_ship\.obj') -and ($sceneCpp -match 'res/models/station_megastructure\.obj') -and ($sceneCpp -match 'res/models/bridge_interior\.obj'))
 Check 'AppGL routes active intro through 3D renderer' (($appCpp -match 'renderIntroFrame') -and ($appCpp -match 'm_sceneManager->renderIntro'))

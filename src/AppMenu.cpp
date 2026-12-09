@@ -37,7 +37,7 @@ const ImVec4 kAccent(0.435f, 0.827f, 0.910f, 1.0f);
 const ImVec4 kAccentDim(0.28f, 0.58f, 0.70f, 1.0f);
 const ImVec4 kText(0.940f, 0.972f, 0.990f, 1.0f);
 const ImVec4 kTextDim(0.720f, 0.790f, 0.850f, 1.0f);
-const ImVec4 kTextMute(0.620f, 0.700f, 0.770f, 1.0f);
+const ImVec4 kTextMute(0.710f, 0.790f, 0.850f, 1.0f);
 const ImU32 kNavBorder = IM_COL32(45, 72, 92, 150);
 const ImU32 kNavBg = IM_COL32(8, 16, 26, 220);
 const ImU32 kNavPrimaryBorder = IM_COL32(111, 211, 232, 210);
@@ -67,8 +67,8 @@ const ImVec4 kBrassLabel(0.780f, 0.650f, 0.430f, 1.0f);
 // Бирюза остаётся цветом действия, латунь — цветом маршрута и «лорных» подписей.
 const ImU32 kPanelBg = IM_COL32(9, 16, 25, 210);
 const ImU32 kPanelBgSolid = IM_COL32(9, 16, 25, 245);
-const ImU32 kPanelBorder = IM_COL32(120, 160, 180, 42);
-const ImU32 kHairline = IM_COL32(255, 255, 255, 20);
+const ImU32 kPanelBorder = IM_COL32(120, 160, 180, 62);
+const ImU32 kHairline = IM_COL32(255, 255, 255, 30);
 const ImU32 kAccentSoft = IM_COL32(111, 211, 232, 28);
 const ImU32 kAccentBorder = IM_COL32(111, 211, 232, 150);
 const ImU32 kAccentText = IM_COL32(214, 245, 252, 255);
@@ -117,15 +117,47 @@ void drawChevron(ImDrawList* dl, ImVec2 c, float s, ImU32 col, float th = 1.5f) 
               ImVec2(c.x - s * 0.32f, c.y + s * 0.5f), col, th);
 }
 
-// Клавиша-подсказка: 16 px, стеклянная рамка, по центру.
-void drawKeycap(ImDrawList* dl, ImVec2 p, const char* key) {
+// Текст в одну строку с обрезкой по ширине и многоточием на границе UTF-8:
+// длинные названия станций/подписи не должны уезжать под шеврон или пилюлю.
+void drawTextClipped(ImDrawList* dl, ImVec2 p, ImU32 col, const char* text, float maxW,
+                     ImFont* fontOverride = nullptr, float sizeOverride = 0.0f) {
+  if (!text || maxW <= 8.0f) return;
+  ImFont* font = fontOverride ? fontOverride : ImGui::GetFont();
+  const float size = sizeOverride > 0.0f ? sizeOverride : ImGui::GetFontSize();
+  if (font->CalcTextSizeA(size, FLT_MAX, 0.0f, text).x <= maxW) {
+    dl->AddText(p, col, text);
+    return;
+  }
+  const char* ellipsis = "...";
+  const float ellW = font->CalcTextSizeA(size, FLT_MAX, 0.0f, ellipsis).x;
+  int end = static_cast<int>(std::strlen(text));
+  auto atBoundary = [&](int e) {
+    while (e > 0 && (static_cast<unsigned char>(text[e]) & 0xC0) == 0x80) --e;
+    return e;
+  };
+  end = atBoundary(end);
+  while (end > 0) {
+    if (font->CalcTextSizeA(size, FLT_MAX, 0.0f, text, text + end).x + ellW <= maxW) break;
+    end = atBoundary(end - 1);
+  }
+  const float w = font->CalcTextSizeA(size, FLT_MAX, 0.0f, text, text + end).x;
+  dl->AddText(p, col, text, text + end);
+  dl->AddText(ImVec2(p.x + w, p.y), col, ellipsis);
+}
+
+// Клавиша-подсказка: 20 px, стеклянная рамка, по центру.
+void drawKeycap(ImDrawList* dl, ImVec2 p, const char* key, float alphaScale = 1.0f) {
+  if (alphaScale <= 0.001f) return;
   const ImVec2 ts = ImGui::CalcTextSize(key);
-  const float w = std::max(18.0f, ts.x + 8.0f);
-  const float h = 16.0f;
-  dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), menuui::kKeycapBg, 3.0f);
-  dl->AddRect(p, ImVec2(p.x + w, p.y + h), menuui::kKeycapBorder, 3.0f, 0, 1.0f);
+  const float w = std::max(22.0f, ts.x + 10.0f);
+  const float h = 20.0f;
+  dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h),
+                    menuui::alphaOf(menuui::kKeycapBg, static_cast<int>(255.0f * alphaScale)), 4.0f);
+  dl->AddRect(p, ImVec2(p.x + w, p.y + h),
+              menuui::alphaOf(menuui::kKeycapBorder, static_cast<int>(220.0f * alphaScale)), 4.0f, 0, 1.0f);
   dl->AddText(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + (h - ts.y) * 0.5f),
-              ImGui::GetColorU32(menuui::kTextDim), key);
+              menuui::alphaOf(ImGui::GetColorU32(menuui::kTextDim),
+                              static_cast<int>(255.0f * alphaScale)), key);
 }
 
 // Keycap + подпись в одну строку. Возвращает суммарную ширину.
@@ -134,11 +166,11 @@ float drawKeyHint(const char* key, const char* label) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   drawKeycap(dl, p, key);
   const ImVec2 ts = ImGui::CalcTextSize(label);
-  const float w = std::max(18.0f, ImGui::CalcTextSize(key).x + 8.0f);
-  dl->AddText(ImVec2(p.x + w + 6.0f, p.y + 1.5f),
+  const float w = std::max(22.0f, ImGui::CalcTextSize(key).x + 10.0f);
+  dl->AddText(ImVec2(p.x + w + 7.0f, p.y + (20.0f - ts.y) * 0.5f),
               ImGui::GetColorU32(menuui::kTextMute), label);
-  const float total = w + 6.0f + ts.x;
-  ImGui::Dummy(ImVec2(total, 16.0f));
+  const float total = w + 7.0f + ts.x;
+  ImGui::Dummy(ImVec2(total, 20.0f));
   return total;
 }
 
@@ -148,14 +180,14 @@ float drawKeyHint(const char* key, const char* label) {
 void drawSectionLabel(const char* label, float width) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const ImVec2 p = ImGui::GetCursorScreenPos();
-  const float labelSize = ImGui::GetFontSize() * 1.15f;
+  const float labelSize = ImGui::GetFontSize() * 1.25f;
   const float textW = drawTrackedText(dl, ImGui::GetFont(), labelSize, p,
-                                      ImGui::GetColorU32(menuui::kTextMute), label, 1.1f);
-  const float textH = ImGui::GetTextLineHeight() * 1.15f;
+                                      ImGui::GetColorU32(menuui::kTextDim), label, 1.4f);
+  const float textH = ImGui::GetTextLineHeight() * 1.25f;
   const float lineY = p.y + textH * 0.55f;
   const float lineX = p.x + textW + 12.0f;
-  dl->AddLine(ImVec2(lineX, lineY), ImVec2(lineX + 28.0f, lineY),
-              menuui::accentAlpha(76), 1.0f);
+  dl->AddLine(ImVec2(lineX, lineY), ImVec2(lineX + 44.0f, lineY),
+              menuui::accentAlpha(120), 1.0f);
   ImGui::Dummy(ImVec2(width, textH));
 }
 
@@ -194,12 +226,13 @@ void pageHeading(ImFont* headingFont, const char* index, const char* title, cons
   dl->AddRectFilled(ImVec2(p.x, p.y + 3.0f), ImVec2(p.x + 2.0f, p.y + 20.0f),
                     menuui::kAccentU32, 1.0f);
   dl->AddText(ImVec2(p.x + 10.0f, p.y + 6.0f), menuui::kAccentU32, index);
-  dl->AddText(font, titleSize, ImVec2(titleX, p.y - 2.0f),
-              ImGui::GetColorU32(menuui::kText), title);
+  drawTextClipped(dl, ImVec2(titleX, p.y - 2.0f),
+                  ImGui::GetColorU32(menuui::kText), title,
+                  avail - (titleX - p.x) - 4.0f, font, titleSize);
 
   const float blockH = std::max(tsz.y, ImGui::GetTextLineHeight());
   const float subY = p.y + blockH + 3.0f;
-  dl->AddText(ImVec2(p.x, subY), ImGui::GetColorU32(menuui::kTextDim), subtitle);
+  drawTextClipped(dl, ImVec2(p.x, subY), ImGui::GetColorU32(menuui::kTextDim), subtitle, avail);
   const float lineY = subY + ImGui::GetTextLineHeight() + 4.0f;
   dl->AddLine(ImVec2(p.x, lineY), ImVec2(p.x + avail, lineY), menuui::kHairline, 1.0f);
   ImGui::Dummy(ImVec2(0.0f, blockH + ImGui::GetTextLineHeight() + 12.0f));
@@ -208,33 +241,45 @@ void pageHeading(ImFont* headingFont, const char* index, const char* title, cons
 // Кнопка «назад»: шеврон, подпись и Esc-клавиша справа.
 bool drawBackRow(const char* label) {
   const ImVec2 p0 = ImGui::GetCursorScreenPos();
-  const ImVec2 size(250.0f, 34.0f);
+  const float availW = ImGui::GetContentRegionAvail().x;
+  const ImVec2 size(std::min(std::max(availW, 180.0f), 340.0f), 36.0f);
   const bool pressed = ImGui::InvisibleButton(label, size);
   const bool hovered = ImGui::IsItemHovered();
+  const bool focused = ImGui::IsItemFocused();
+  const bool held = ImGui::IsItemActive();
+  const bool hot = hovered || focused || held;
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const ImVec2 p1(p0.x + size.x, p0.y + size.y);
-  if (hovered) {
+  if (held) {
+    dl->AddRectFilled(p0, p1, menuui::kRowPressedBg, 4.0f);
+  } else if (hovered || focused) {
     dl->AddRectFilled(p0, p1, menuui::kRowHoverBg, 4.0f);
   }
-  dl->AddRect(p0, p1, hovered ? menuui::kNavPrimaryBorder : menuui::kPanelBorder,
+  dl->AddRect(p0, p1, hot ? menuui::kNavPrimaryBorder : menuui::kPanelBorder,
               4.0f, 0, 1.0f);
+  if (focused) {
+    dl->AddRect(ImVec2(p0.x - 2.0f, p0.y - 2.0f), ImVec2(p1.x + 2.0f, p1.y + 2.0f),
+                menuui::alphaOf(menuui::kAccentU32, 200), 6.0f, 0, 1.5f);
+  }
   const float cy = p0.y + size.y * 0.5f;
-  const ImU32 backCol = hovered ? menuui::kAccentU32 : ImGui::GetColorU32(menuui::kTextMute);
-  dl->AddLine(ImVec2(p0.x + 18.0f, cy), ImVec2(p0.x + 11.0f, cy), backCol, 1.4f);
-  dl->AddLine(ImVec2(p0.x + 11.0f, cy), ImVec2(p0.x + 15.0f, cy - 4.0f), backCol, 1.4f);
-  dl->AddLine(ImVec2(p0.x + 11.0f, cy), ImVec2(p0.x + 15.0f, cy + 4.0f), backCol, 1.4f);
-  dl->AddText(ImVec2(p0.x + 28.0f, p0.y + (size.y - ImGui::GetTextLineHeight()) * 0.5f),
-              hovered ? menuui::kAccentText : menuui::kActionText, label);
+  const float shift = hot ? 2.0f : 0.0f;
+  const ImU32 backCol = hot ? menuui::kAccentU32 : ImGui::GetColorU32(menuui::kTextMute);
+  dl->AddLine(ImVec2(p0.x + 18.0f + shift, cy), ImVec2(p0.x + 11.0f + shift, cy), backCol, 1.4f);
+  dl->AddLine(ImVec2(p0.x + 11.0f + shift, cy), ImVec2(p0.x + 15.0f + shift, cy - 4.0f), backCol, 1.4f);
+  dl->AddLine(ImVec2(p0.x + 11.0f + shift, cy), ImVec2(p0.x + 15.0f + shift, cy + 4.0f), backCol, 1.4f);
+  dl->AddText(ImVec2(p0.x + 28.0f + shift, p0.y + (size.y - ImGui::GetTextLineHeight()) * 0.5f),
+              hot ? menuui::kAccentText : menuui::kActionText, label);
   const char* esc = "Esc";
   const ImVec2 es = ImGui::CalcTextSize(esc);
-  const float kw = std::max(18.0f, es.x + 8.0f);
-  drawKeycap(dl, ImVec2(p1.x - kw - 10.0f, p0.y + (size.y - 16.0f) * 0.5f), esc);
+  const float kw = std::max(22.0f, es.x + 10.0f);
+  drawKeycap(dl, ImVec2(p1.x - kw - 10.0f, p0.y + (size.y - 20.0f) * 0.5f), esc);
   return pressed;
 }
 
 // Mission-control action: стеклянный primary и тихие строки навигации.
 bool drawMenuAction(const char* label, const ImVec2& size, bool primary = false,
-                    const char* subtitle = nullptr, int* outHoverKind = nullptr) {
+                    const char* subtitle = nullptr, int* outHoverKind = nullptr,
+                    const char* keyHint = nullptr, float keyHintAlpha = 1.0f) {
   const ImVec2 p0 = ImGui::GetCursorScreenPos();
   const ImVec2 p1(p0.x + size.x, p0.y + size.y);
   const bool pressed = ImGui::InvisibleButton(label, size);
@@ -243,88 +288,126 @@ bool drawMenuAction(const char* label, const ImVec2& size, bool primary = false,
   const bool focused = ImGui::IsItemFocused();
   const float tAnim = static_cast<float>(ImGui::GetTime());
   const float pulse = 0.5f + 0.5f * std::sin(tAnim * 2.4f);
+  // Плавный вход/выход hover-состояния (~100 мс): без этого рамка и заливка
+  // прыгали в один кадр при наведении и уводе мыши.
+  ImGuiStorage* storage = ImGui::GetStateStorage();
+  const ImGuiID itemId = ImGui::GetItemID();
+  float hot = storage ? storage->GetFloat(itemId, 0.0f) : 0.0f;
+  const float hotTarget = (hovered || focused || held) ? 1.0f : 0.0f;
+  hot += (hotTarget - hot) * std::clamp(ImGui::GetIO().DeltaTime * 10.0f, 0.0f, 1.0f);
+  if (storage) storage->SetFloat(itemId, hot);
   if ((hovered || focused || held) && outHoverKind) {
     *outHoverKind = primary ? 1 : 2;
   }
 
   ImDrawList* dl = ImGui::GetWindowDrawList();
   if (primary) {
-    const ImU32 fill = held ? menuui::alphaOf(menuui::kAccentU32, 58)
-                            : (hovered || focused
-                                   ? menuui::alphaOf(menuui::kAccentU32,
-                                                     38 + static_cast<int>(14 * pulse))
-                                   : menuui::alphaOf(menuui::kAccentU32, 26));
-    const ImU32 border = (hovered || focused)
-                             ? menuui::alphaOf(menuui::kAccentU32, 190 + static_cast<int>(65 * pulse))
-                             : menuui::kAccentBorder;
-    dl->AddRectFilled(p0, p1, fill, 4.0f);
-    dl->AddRect(p0, p1, border, 4.0f, 0, 1.0f);
+    const ImU32 fill = held ? menuui::alphaOf(menuui::kAccentU32, 88)
+                            : menuui::alphaOf(
+                                  menuui::kAccentU32,
+                                  52 + static_cast<int>(hot * (8.0f + 14.0f * pulse)));
+    const ImU32 border = menuui::alphaOf(menuui::kAccentU32,
+                                          150 + static_cast<int>(105.0f * hot));
+    dl->AddRectFilled(p0, p1, fill, 8.0f);
+    dl->AddRect(p0, p1, border, 8.0f, 0, 1.0f);
     dl->AddRectFilled(ImVec2(p0.x, p0.y + 10.0f),
-                      ImVec2(p0.x + 2.0f + 1.5f * pulse, p1.y - 10.0f),
+                      ImVec2(p0.x + 2.0f + 1.5f * pulse * hot, p1.y - 10.0f),
                       menuui::kAccentU32, 1.0f);
     if (focused) {
+      // Клавиатурный фокус статичен и не пульсирует: его легко отличить от hover.
       dl->AddRect(ImVec2(p0.x - 3.0f, p0.y - 3.0f), ImVec2(p1.x + 3.0f, p1.y + 3.0f),
-                  menuui::alphaOf(menuui::kAccentU32,
-                                  75 + static_cast<int>(70 * pulse)), 6.0f, 0, 1.0f);
+                  menuui::alphaOf(menuui::kAccentU32, 205), 10.0f, 0, 1.5f);
     }
     if (held) {
       dl->AddRect(ImVec2(p0.x + 2.0f, p0.y + 2.0f), ImVec2(p1.x - 2.0f, p1.y - 2.0f),
-                  menuui::alphaOf(menuui::kAccentU32, 55), 3.0f, 0, 1.0f);
+                  menuui::alphaOf(menuui::kAccentU32, 55), 6.0f, 0, 1.0f);
     }
-    if (hovered || focused) {
+    if (hot > 0.35f) {
       const float band = 46.0f;
       const float sx = std::fmod(tAnim * 96.0f, size.x + band * 2.0f) - band;
       const float bx0 = std::max(p0.x, p0.x + sx);
       const float bx1 = std::min(p1.x, p0.x + sx + band);
       if (bx1 > bx0) {
+        const ImU32 bandCol = menuui::alphaOf(menuui::kAccentU32,
+                                               static_cast<int>(20.0f * hot));
         dl->AddRectFilledMultiColor(
             ImVec2(bx0, p0.y + 4.0f), ImVec2(bx1, p1.y - 4.0f),
-            0, menuui::alphaOf(menuui::kAccentU32, 20),
-            menuui::alphaOf(menuui::kAccentU32, 20), 0);
+            0, bandCol, bandCol, 0);
       }
     }
 
-    const float textX = p0.x + 18.0f + ((hovered || focused) ? 2.0f * pulse : 0.0f);
+    const float textX = p0.x + 18.0f + 3.0f * hot;
     const ImVec2 tsz = ImGui::CalcTextSize(label);
     const ImVec2 ssz = subtitle ? ImGui::CalcTextSize(subtitle) : ImVec2(0.0f, 0.0f);
     const float totalH = tsz.y + (subtitle ? 4.0f + ssz.y : 0.0f);
     const float textY = p0.y + (size.y - totalH) * 0.5f;
     dl->AddText(ImVec2(textX, textY), menuui::kAccentText, label);
     if (subtitle) {
-      dl->AddText(ImVec2(textX, textY + tsz.y + 4.0f), menuui::kActionSubtitle, subtitle);
+      drawTextClipped(dl, ImVec2(textX, textY + tsz.y + 4.0f), menuui::kActionSubtitle,
+                      subtitle, size.x - (textX - p0.x) - 44.0f);
     }
-    drawChevron(dl, ImVec2(p1.x - 18.0f + ((hovered || focused) ? 2.0f * pulse : 0.0f),
-                           p0.y + size.y * 0.5f),
+    drawChevron(dl, ImVec2(p1.x - 18.0f + 3.0f * hot, p0.y + size.y * 0.5f),
                 10.0f, menuui::kAccentU32, 1.6f);
   } else {
-    if (hovered || held || focused) {
-      dl->AddRectFilled(p0, p1, held ? menuui::kRowPressedBg : menuui::kRowHoverBg, 4.0f);
+    // В покое — без коробки и рамки: только тикет слева и текст. Тяжёлые
+    // панели вокруг каждой строки дизайнер счёл устаревшими и перегруженными;
+    // кликабельность держат крупный шрифт, кейкап, шеврон и hover-подложка.
+    if (held || hot > 0.02f) {
+      const ImU32 rowFill = held ? menuui::kRowPressedBg
+                                 : menuui::alphaOf(menuui::kRowHoverBg,
+                                                   static_cast<int>(235.0f * hot));
+      dl->AddRectFilled(p0, p1, rowFill, 8.0f);
       dl->AddRectFilled(ImVec2(p0.x, p0.y + 9.0f),
-                        ImVec2(p0.x + 2.0f + 1.0f * pulse, p1.y - 9.0f),
-                        menuui::alphaOf(menuui::kAccentU32, 190 + static_cast<int>(55 * pulse)), 1.0f);
-      if (!held) {
+                        ImVec2(p0.x + 2.0f + 1.0f * pulse * hot, p1.y - 9.0f),
+                        menuui::alphaOf(menuui::kAccentU32,
+                                        static_cast<int>(245.0f * std::max(hot, held ? 1.0f : 0.0f))), 1.0f);
+      if (!held && hot > 0.35f) {
         const float band = 38.0f;
         const float sx = std::fmod(tAnim * 74.0f, size.x + band * 2.0f) - band;
         const float bx0 = std::max(p0.x, p0.x + sx);
         const float bx1 = std::min(p1.x, p0.x + sx + band);
         if (bx1 > bx0) {
+          const ImU32 bandCol = menuui::alphaOf(menuui::kAccentU32,
+                                                 static_cast<int>(13.0f * hot));
           dl->AddRectFilledMultiColor(
-              ImVec2(bx0, p0.y + 3.0f), ImVec2(bx1, p1.y - 3.0f),
-              0, menuui::alphaOf(menuui::kAccentU32, 13),
-              menuui::alphaOf(menuui::kAccentU32, 13), 0);
+              ImVec2(bx0, p0.y + 6.0f), ImVec2(bx1, p1.y - 6.0f),
+              0, bandCol, bandCol, 0);
         }
       }
     }
-    if (focused) {
-      dl->AddRect(p0, p1, menuui::alphaOf(menuui::kNavPrimaryBorder,
-                                          160 + static_cast<int>(70 * pulse)), 4.0f, 0, 1.0f);
+    if (!held && hot <= 0.02f) {
+      dl->AddRectFilled(ImVec2(p0.x, p0.y + 9.0f), ImVec2(p0.x + 3.0f, p1.y - 9.0f),
+                        menuui::alphaOf(menuui::kAccentU32, 110), 1.5f);
     }
-    const float textX = p0.x + 16.0f + ((hovered || focused) ? 2.0f * pulse : 0.0f);
+    if (focused) {
+      // Статичная внешняя рамка: фокус с клавиатуры не должен пульсировать.
+      dl->AddRect(ImVec2(p0.x - 2.0f, p0.y - 2.0f), ImVec2(p1.x + 2.0f, p1.y + 2.0f),
+                  menuui::alphaOf(menuui::kAccentU32, 220), 8.0f, 0, 1.5f);
+    }
+    const float textX = p0.x + 16.0f + 3.0f * hot;
     const ImVec2 tsz = ImGui::CalcTextSize(label);
-    dl->AddText(ImVec2(textX, p0.y + (size.y - tsz.y) * 0.5f), menuui::kActionText, label);
-    if (hovered || focused) {
-      drawChevron(dl, ImVec2(p1.x - 16.0f + 2.0f * pulse, p0.y + size.y * 0.5f), 8.0f,
-                  menuui::alphaOf(menuui::kAccentU32, 160 + static_cast<int>(60 * pulse)), 1.2f);
+    const ImVec2 ssz = subtitle ? ImGui::CalcTextSize(subtitle) : ImVec2(0.0f, 0.0f);
+    const float totalH = tsz.y + (subtitle ? 3.0f + ssz.y : 0.0f);
+    const float textY = p0.y + (size.y - totalH) * 0.5f;
+    dl->AddText(ImVec2(textX, textY),
+                hot > 0.5f ? menuui::kAccentText : ImGui::GetColorU32(menuui::kText), label);
+    if (subtitle) {
+      dl->AddText(ImVec2(textX, textY + tsz.y + 3.0f),
+                  IM_COL32(176, 198, 214, 220), subtitle);
+    }
+    drawChevron(dl, ImVec2(p1.x - 16.0f + 3.0f * hot, p0.y + size.y * 0.5f), 8.0f,
+                menuui::alphaOf(menuui::kAccentU32,
+                                static_cast<int>(70.0f + 150.0f * hot)), 1.2f);
+    if (keyHint) {
+      const ImVec2 ks = ImGui::CalcTextSize(keyHint);
+      const float kw = std::max(22.0f, ks.x + 10.0f);
+      const float kx = p1.x - 34.0f - kw - 8.0f;
+      // После затухания подсказок (hero) клавиша всё равно видна у строки
+      // под курсором/фокусом: намерение выражено — подсказка уместна локально.
+      const float kha = std::max(keyHintAlpha, hot * 0.85f);
+      if (kx > textX + tsz.x + 8.0f) {
+        drawKeycap(dl, ImVec2(kx, p0.y + (size.y - 20.0f) * 0.5f), keyHint, kha);
+      }
     }
   }
 
@@ -893,6 +976,11 @@ void AppGL::stopIntroPlayback() {
 }
 
 void AppGL::drawVideoIntroOverlay(float screenW, float screenH) {
+  // Клик пропускает интро, как Space/Esc в run-loop; stopIntroPlayback глушит и звук.
+  if (ImGui::IsMouseClicked(0)) {
+    stopIntroPlayback();
+    return;
+  }
   drawFullscreenVideoFrame(m_videoIntroSeq.textureId(), m_videoIntroSeq.width(),
                            m_videoIntroSeq.height(), screenW, screenH);
   ImDrawList* bgDl = ImGui::GetBackgroundDrawList();
@@ -903,7 +991,7 @@ void AppGL::drawVideoIntroOverlay(float screenW, float screenH) {
   const int alpha = static_cast<int>(175.0f * std::clamp(fade, 0.0f, 1.0f));
   ImFont* font = m_mainMenuFont ? m_mainMenuFont : ImGui::GetFont();
   const float fontSize = std::clamp(screenH * 0.019f, 13.0f, 18.0f);
-  const char* hint = uiRu("[ ПРОБЕЛ / ESC : ПРОПУСТИТЬ ]", "[ SPACE / ESC : SKIP ]");
+  const char* hint = uiRu("[ ПРОБЕЛ / ESC / КЛИК : ПРОПУСТИТЬ ]", "[ SPACE / ESC / CLICK : SKIP ]");
   const ImVec2 sz = font->CalcTextSizeA(fontSize, 10000.0f, 0.0f, hint);
   const ImVec2 pos(screenW - sz.x - 28.0f, screenH - sz.y - 22.0f);
   bgDl->AddRectFilled(ImVec2(pos.x - 10.0f, pos.y - 5.0f),
@@ -968,6 +1056,9 @@ void AppGL::startEntryTransitionVideo() {
       return uploadRgba(px, w, h);
     });
   } else {
+    // Видеоперехода нет — его роль выполняет экран загрузки (раньше первый
+    // кадр полёта показывал статичную картинку на время компиляции сцены).
+    m_loadingScreen.startContinueWarp(m_entryTargetLabel);
     startEntryFlight();
   }
 }
@@ -980,6 +1071,9 @@ void AppGL::stopEntryTransitionVideo() {
   m_audio.playWarpReadyChime();
   m_prevSpeedPos = m_camera.position;
   m_camSpeed = 0.0f;
+  // После видеоперехода первый игровой кадр компилирует сцену — экран
+  // загрузки показывает прогресс вместо застывшего последнего кадра видео.
+  m_loadingScreen.startContinueWarp(m_entryTargetLabel);
 }
 
 void AppGL::drawEntryVideoOverlay(float screenW, float screenH) {
@@ -1257,15 +1351,22 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   const float leftMargin = 44.0f;
   const float contentW = railW - leftMargin * 2.0f;
   const bool compact = screenH < 760.0f;
-  ImGui::SetWindowFontScale(compact ? 1.16f : 1.20f);
+  // Подсказки клавиш главного меню: видны первые ~5 с после запуска,
+  // затем плавно гаснут и не мешают (сами хоткеи работают всегда).
+  // Время копится только пока рисуется hero, поэтому при повторных
+  // входах в меню за сессию подсказки не возвращаются.
+  static float s_heroKeyElapsed = 0.0f;
+  s_heroKeyElapsed += ImGui::GetIO().DeltaTime;
+  const float heroKeyAlpha = std::clamp((6.5f - s_heroKeyElapsed) / 1.5f, 0.0f, 1.0f);
+  ImGui::SetWindowFontScale(compact ? 1.26f : 1.34f);
 
   // Рейл растворяется в кадре: длинное многоостановочное затухание. Короткий
   // линейный спад обрывался ровно на яркой части диска и читался как обрезка кадра.
   // Внутри каждого отрезка альфа интерполируется, а не квантуется полосами:
   // на светлом диске даже 30-пиксельные ступени дают видимый бандинг.
   static constexpr float kRailStops[][2] = {
-      {0.0f, 1.0f},   {250.0f, 1.0f},  {420.0f, 0.86f}, {580.0f, 0.64f},
-      {740.0f, 0.42f}, {900.0f, 0.25f}, {1060.0f, 0.13f}, {1180.0f, 0.05f},
+      {0.0f, 1.0f},   {250.0f, 1.0f},  {420.0f, 0.92f}, {580.0f, 0.78f},
+      {740.0f, 0.60f}, {900.0f, 0.40f}, {1060.0f, 0.20f}, {1180.0f, 0.08f},
       {1260.0f, 0.0f}};
   const int kRailStopCount = static_cast<int>(sizeof(kRailStops) / sizeof(kRailStops[0]));
   const float railScale = std::min(1.0f, screenW / 1260.0f);
@@ -1298,7 +1399,7 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   const char* contLabel = m_hasStartedFlight ? uiRu("Вернуться к штурвалу", "Resume flight")
                                              : uiRu("Продолжить", "Continue");
 
-  float y = compact ? 34.0f : 46.0f;
+  float y = compact ? 26.0f : 46.0f;
 
   // Редакционный титр: маленький знак, крупное имя и курсивный девиз.
   dl->AddRectFilled(ImVec2(leftMargin, y + 8.0f), ImVec2(leftMargin + 22.0f, y + 10.0f),
@@ -1307,13 +1408,21 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   const ImVec2 astroPos = ImGui::GetCursorScreenPos();
   drawTrackedText(dl, ImGui::GetFont(), ImGui::GetFontSize(), astroPos,
                   menuui::kAccentU32, "ASTRO", 3.2f);
-  y += compact ? 26.0f : 30.0f;
+  y += compact ? 22.0f : 30.0f;
 
   ImGui::SetCursorPos(ImVec2(leftMargin, y));
   if (m_mainMenuTitleFont) ImGui::PushFont(m_mainMenuTitleFont);
-  ImGui::SetWindowFontScale(compact ? 2.35f : 2.50f);
   const ImVec2 titlePos = ImGui::GetCursorScreenPos();
-  const float titleSize = ImGui::GetFontSize();
+  float titleScale = compact ? 2.35f : 2.50f;
+  float titleSize = 0.0f;
+  for (;;) {
+    ImGui::SetWindowFontScale(titleScale);
+    titleSize = ImGui::GetFontSize();
+    const float titleW =
+        ImGui::GetFont()->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, "VOYAGER").x + 0.3f * 6.0f;
+    if (titleW <= contentW || titleScale <= 1.45f) break;
+    titleScale -= 0.15f;
+  }
   drawTrackedText(dl, ImGui::GetFont(), titleSize, ImVec2(titlePos.x, titlePos.y + 2.0f),
                   IM_COL32(0, 0, 0, 180), "VOYAGER", 0.3f);
   drawTrackedText(dl, ImGui::GetFont(), titleSize, ImVec2(titlePos.x, titlePos.y - 1.0f),
@@ -1321,8 +1430,8 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   drawTrackedText(dl, ImGui::GetFont(), titleSize, titlePos,
                   ImGui::GetColorU32(menuui::kText), "VOYAGER", 0.3f);
   if (m_mainMenuTitleFont) ImGui::PopFont();
-  ImGui::SetWindowFontScale(compact ? 1.16f : 1.20f);
-  y += compact ? 54.0f : 60.0f;
+  ImGui::SetWindowFontScale(compact ? 1.26f : 1.34f);
+  y += compact ? 46.0f : 60.0f;
 
   ImGui::SetCursorPos(ImVec2(leftMargin, y));
   ImGui::SetWindowFontScale(1.0f);
@@ -1332,14 +1441,14 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
                           "A journey through\na relativistic universe"));
   ImGui::PopStyleColor();
   if (m_mainMenuTaglineFont) ImGui::PopFont();
-  ImGui::SetWindowFontScale(compact ? 1.16f : 1.20f);
-  y += compact ? 44.0f : 48.0f;
+  ImGui::SetWindowFontScale(compact ? 1.26f : 1.34f);
+  y += compact ? 40.0f : 48.0f;
 
   // Продолжить — главное действие экрана, поэтому primary-панель на том же языке,
   // что и строки навигации: залитый акцент, тикет слева, шеврон справа.
   ImGui::SetCursorPos(ImVec2(leftMargin, y));
   ImGui::SetItemDefaultFocus();
-  const ImVec2 ctaSize(contentW, compact ? 62.0f : 72.0f);
+  const ImVec2 ctaSize(contentW, compact ? 56.0f : 72.0f);
   int ctaHoverKind = 0;
   if (drawMenuAction(contLabel, ctaSize, true, contSubtitle.c_str(), &ctaHoverKind)) {
     if (!m_hasStartedFlight) {
@@ -1349,26 +1458,27 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
     requestCloseMenu();
   }
   recordActionHover(ctaHoverKind);
-  y += ctaSize.y + (compact ? 20.0f : 26.0f);
+  y += ctaSize.y + (compact ? 14.0f : 26.0f);
 
   auto section = [&](const char* label) {
-    y += compact ? 18.0f : 22.0f;  // единый отступ перед заголовком группы
+    y += compact ? 10.0f : 22.0f;  // единый отступ перед заголовком группы
     ImGui::SetCursorPos(ImVec2(leftMargin, y));
     drawSectionLabel(label, contentW);
-    y += ImGui::GetTextLineHeight() + (compact ? 6.0f : 8.0f);
+    y += ImGui::GetTextLineHeight() + (compact ? 4.0f : 8.0f);
   };
-  auto item = [&](const char* label, auto&& action, const char* tip) {
+  auto item = [&](const char* label, auto&& action, const char* tip,
+                  const char* keyHint = nullptr) {
     ImGui::SetCursorPos(ImVec2(leftMargin, y));
     int rowHoverKind = 0;
-    if (drawMenuAction(label, ImVec2(contentW, compact ? 36.0f : 40.0f),
-                       false, nullptr, &rowHoverKind)) {
+    if (drawMenuAction(label, ImVec2(contentW, compact ? 33.0f : 44.0f),
+                       false, nullptr, &rowHoverKind, keyHint, heroKeyAlpha)) {
       action();
     }
     recordActionHover(rowHoverKind);
-    if (tip && ImGui::IsItemHovered()) {
+    if (tip && (ImGui::IsItemHovered() || ImGui::IsItemFocused())) {
       ImGui::SetTooltip("%s", tip);
     }
-    y += (compact ? 36.0f : 40.0f) + 4.0f;
+    y += (compact ? 33.0f : 44.0f) + (compact ? 3.0f : 4.0f);
   };
 
   section(uiRu("ПОЛЁТ", "FLIGHT"));
@@ -1376,11 +1486,11 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
     m_audio.playJump();
     m_hasStartedFlight = true;
     startNewAdventure();
-  }, uiRu("Начать новую сюжетную экспедицию", "Start a new story expedition"));
+  }, uiRu("Начать новую сюжетную экспедицию", "Start a new story expedition"), "N");
   item(uiRu("Свободный полёт", "Free flight"), [&] {
     m_hasStartedFlight = true;
     requestCloseMenu();
-  }, uiRu("Исследование галактики без сюжетных ограничений", "Explore without story limits"));
+  }, uiRu("Исследование галактики без сюжетных ограничений", "Explore without story limits"), "F");
 
   section(uiRu("ИССЛЕДОВАНИЕ", "EXPLORATION"));
   item(uiRu("Ангар моделей", "Model hangar"), [&] {
@@ -1388,13 +1498,13 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
     m_menuPage = 6;
     m_pageTransitionTimer = 0.0f;
     m_audio.playBlip();
-  }, uiRu("Флот, колонии и станции в интерактивном ангаре", "Fleet, colonies and stations"));
+  }, uiRu("Флот, колонии и станции в интерактивном ангаре", "Fleet, colonies and stations"), "W");
   item(uiRu("Архив и кодекс", "Archive & codex"), [&] {
     m_prevMenuPage = 0;
     m_menuPage = 5;
     m_pageTransitionTimer = 0.0f;
     m_audio.playBlip();
-  }, uiRu("Журнал, открытия, голоса, справка и заметки релиза", "Journal, discoveries, voices, help and release notes"));
+  }, uiRu("Журнал, открытия, голоса, справка и заметки релиза", "Journal, discoveries, voices, help and release notes"), "A");
 
   section(uiRu("СИСТЕМА", "SYSTEM"));
   item(uiRu("Настройки", "Settings"), [&] {
@@ -1402,7 +1512,7 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
     m_menuPage = 1;
     m_pageTransitionTimer = 0.0f;
     m_audio.playBlip();
-  }, uiRu("Графика, звук, симуляция и управление", "Graphics, audio, simulation and controls"));
+  }, uiRu("Графика, звук, симуляция и управление", "Graphics, audio, simulation and controls"), "S");
 
   const float exitH = compact ? 34.0f : 38.0f;
   const float footBase = screenH - (compact ? 26.0f : 44.0f);
@@ -1415,44 +1525,74 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
     const Station* routeSt = m_sceneManager ? m_sceneManager->getCurrentStation() : nullptr;
     const std::string routeName =
         routeSt ? routeSt->name : uiRu("Маршрут не выбран", "No route selected");
-    const float routeCardH = compact ? 64.0f : 74.0f;
-    const float routeCardY = ruleY - routeCardH - 12.0f;
-    if (routeCardY > y + 6.0f) {
+    // Геометрия карточки — от реальной высоты строки увеличенного шрифта:
+    // зашитые +9/+26px при масштабе 1.34 наезжали друг на друга.
+    const float cardLineH = ImGui::GetTextLineHeight();
+    const float cardLabelOff = 10.0f;
+    const float cardNameOff = cardLabelOff + cardLineH + 3.0f;
+    const float cardPillH = 19.0f;
+    const float fullCardH = cardNameOff + cardLineH + 6.0f + cardPillH + 10.0f;
+    const float desiredCardH = compact ? 56.0f : fullCardH;
+    const float availCardH = ruleY - 12.0f - (y + 8.0f);
+    const float routeCardH = std::min(desiredCardH, availCardH);
+    const float routeCardY = (routeCardH < desiredCardH) ? (y + 8.0f)
+                                                          : (ruleY - routeCardH - 12.0f);
+    if (routeCardH >= 44.0f) {
       const ImVec2 cp(leftMargin, routeCardY);
       const ImVec2 cp1(leftMargin + contentW, routeCardY + routeCardH);
       const float animT = static_cast<float>(ImGui::GetTime());
       const float pulse = 0.5f + 0.5f * std::sin(animT * 1.8f);
       const bool cardHot = m_menuHoverSignal > 0.0f;
-      dl->AddRectFilled(cp, cp1, menuui::kPanelBg, 5.0f);
+      const bool slimCard = routeCardH < fullCardH - 4.0f;  // полная схема не влезает
+      dl->AddRectFilled(cp, cp1, menuui::kPanelBg, 10.0f);
       dl->AddRect(cp, cp1,
-                  cardHot ? menuui::alphaOf(menuui::kAccentU32, 130)
+                  cardHot ? menuui::alphaOf(menuui::kAccentU32,
+                                            105 + static_cast<int>(55 * pulse))
                           : menuui::kPanelBorder,
-                  5.0f, 0, 1.0f);
+                  10.0f, 0, 1.0f);
+      const float tickH = 18.0f + 6.0f * pulse;
+      dl->AddRectFilled(ImVec2(cp.x, cp.y + (routeCardH - tickH) * 0.5f),
+                        ImVec2(cp.x + 2.0f, cp.y + (routeCardH + tickH) * 0.5f),
+                        menuui::alphaOf(menuui::kBrass, 170), 1.0f);
       const float sweepX = cp.x + std::fmod(animT * 46.0f, contentW);
       dl->AddLine(ImVec2(sweepX, cp.y + 6.0f), ImVec2(sweepX, cp1.y - 6.0f),
-                  menuui::alphaOf(menuui::kAccentU32, 18 + static_cast<int>(22 * pulse)), 1.0f);
-      dl->AddText(ImVec2(cp.x + 14.0f, cp.y + 9.0f),
+                  menuui::alphaOf(menuui::kAccentU32, 14 + static_cast<int>(18 * pulse)), 1.0f);
+      dl->AddLine(ImVec2(sweepX - 16.0f, cp.y + 6.0f), ImVec2(sweepX - 16.0f, cp1.y - 6.0f),
+                  menuui::alphaOf(menuui::kAccentU32, 7), 1.0f);
+      dl->AddText(ImVec2(cp.x + 14.0f, cp.y + cardLabelOff),
                   ImGui::GetColorU32(menuui::kTextMute),
-                  uiRu("ТЕКУЩИЙ МАРШРУТ", "CURRENT ROUTE"));
+                  slimCard ? uiRu("МАРШРУТ", "ROUTE")
+                           : uiRu("ТЕКУЩИЙ МАРШРУТ", "CURRENT ROUTE"));
       const ImVec2 nameSize = ImGui::CalcTextSize(routeName.c_str());
-      dl->AddText(ImVec2(cp.x + 14.0f, cp.y + 26.0f),
-                  ImGui::GetColorU32(menuui::kText), routeName.c_str());
-      if (nameSize.x < contentW - 90.0f) {
+      drawTextClipped(dl, ImVec2(cp.x + 14.0f, cp.y + cardNameOff),
+                      ImGui::GetColorU32(menuui::kText), routeName.c_str(),
+                      slimCard ? (contentW - 200.0f) : (contentW - 90.0f));
+      if (!slimCard && nameSize.x < contentW - 90.0f) {
         const ImU32 nodeCol = menuui::alphaOf(menuui::kAccentU32, 70);
-        dl->AddLine(ImVec2(cp.x + 18.0f + nameSize.x, cp.y + 35.0f),
-                    ImVec2(cp1.x - 58.0f, cp.y + 35.0f), nodeCol, 1.0f);
+        const float nameMidY = cp.y + cardNameOff + cardLineH * 0.5f;
+        const float lineX0 = cp.x + 18.0f + nameSize.x;
+        const float lineX1 = cp1.x - 58.0f;
+        dl->AddLine(ImVec2(lineX0, nameMidY), ImVec2(lineX1, nameMidY), nodeCol, 1.0f);
+        const float nodeT = std::fmod(animT * 0.22f, 1.0f);
+        dl->AddCircleFilled(ImVec2(lineX0 + (lineX1 - lineX0) * nodeT, nameMidY),
+                            2.2f, menuui::alphaOf(menuui::kAccentU32, 185), 12);
       }
       const bool ready = m_toggleWarpStandby;
-      const char* status = ready ? uiRu("ГОТОВ К ПОЛЁТУ", "READY FOR FLIGHT")
-                                 : uiRu("ОЖИДАНИЕ СИСТЕМ", "SYSTEMS STANDBY");
+      // Slim-карточка: короткий статус, иначе пилюля залезает на подпись маршрута.
+      const char* status = slimCard ? (ready ? uiRu("ГОТОВ", "READY") : uiRu("ПАУЗА", "STANDBY"))
+                                    : (ready ? uiRu("ГОТОВ К ПОЛЁТУ", "READY FOR FLIGHT")
+                                             : uiRu("ОЖИДАНИЕ СИСТЕМ", "SYSTEMS STANDBY"));
       const ImU32 statusCol = ready ? menuui::kSuccess : menuui::kWarning;
       const ImVec2 sts = ImGui::CalcTextSize(status);
-      const ImVec2 pillP(cp.x + 14.0f, cp.y + routeCardH - 25.0f);
-      const ImVec2 pillEnd(pillP.x + sts.x + 24.0f, pillP.y + 17.0f);
-      dl->AddRectFilled(pillP, pillEnd, menuui::alphaOf(statusCol, 20 + static_cast<int>(16 * pulse)), 8.5f);
-      dl->AddRect(pillP, pillEnd, menuui::alphaOf(statusCol, 90), 8.5f, 0, 1.0f);
-      dl->AddCircleFilled(ImVec2(pillP.x + 9.0f, pillP.y + 8.5f), 2.0f + 1.1f * pulse, statusCol);
-      dl->AddText(ImVec2(pillP.x + 16.0f, pillP.y + 2.0f), statusCol, status);
+      const ImVec2 pillEnd(
+          slimCard ? (cp1.x - 48.0f) : (cp.x + 14.0f + sts.x + 24.0f),
+          slimCard ? (cp.y + cardLabelOff + cardPillH)
+                   : (cp1.y - 10.0f));
+      const ImVec2 pillP(pillEnd.x - (sts.x + 24.0f), pillEnd.y - cardPillH);
+      dl->AddRectFilled(pillP, pillEnd, menuui::alphaOf(statusCol, 20 + static_cast<int>(16 * pulse)), cardPillH * 0.5f);
+      dl->AddRect(pillP, pillEnd, menuui::alphaOf(statusCol, 90), cardPillH * 0.5f, 0, 1.0f);
+      dl->AddCircleFilled(ImVec2(pillP.x + 9.0f, pillP.y + cardPillH * 0.5f), 2.0f + 1.1f * pulse, statusCol);
+      dl->AddText(ImVec2(pillP.x + 16.0f, pillP.y + (cardPillH - sts.y) * 0.5f), statusCol, status);
       const ImVec2 oc(cp1.x - 30.0f, cp.y + routeCardH * 0.5f);
       dl->AddCircle(oc, 13.0f, menuui::alphaOf(menuui::kAccentU32, 55), 28, 1.0f);
       dl->AddCircleFilled(oc, 4.0f, menuui::alphaOf(menuui::kAccentU32, 150), 20);
@@ -1504,16 +1644,16 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   // Колофон: версия слева и тихая ссылка повтора интро справа, на одной базовой линии.
   const std::string verTag = std::string("v") + kVersion;
   ImFont* footFont = m_mainMenuFont ? m_mainMenuFont : ImGui::GetFont();
-  const float footSize = compact ? 13.0f : 15.0f;
+  const float footSize = 15.0f;
   dl->AddText(footFont, footSize, ImVec2(leftMargin, footBase - 10.0f),
               ImGui::GetColorU32(menuui::kTextMute), verTag.c_str());
   const char* replayLabel = uiRu("Повторить интро", "Replay intro");
   const float replayW = footFont->CalcTextSizeA(footSize, 10000.0f, 0.0f, replayLabel).x;
   const ImVec2 replayPos(leftMargin + contentW - replayW, footBase - 11.0f);
   ImGui::SetCursorPos(ImVec2(replayPos.x - 4.0f, replayPos.y - 4.0f));
-  const bool replayPressed = ImGui::InvisibleButton("mainmenu_replay", ImVec2(replayW + 8.0f, 20.0f));
+  const bool replayPressed = ImGui::InvisibleButton("mainmenu_replay", ImVec2(replayW + 16.0f, 28.0f));
   dl->AddText(footFont, footSize, replayPos,
-              ImGui::IsItemHovered() ? menuui::kAccentU32
+              (ImGui::IsItemHovered() || ImGui::IsItemFocused()) ? menuui::kAccentU32
                                      : menuui::alphaOf(menuui::kActionSubtitle, 200),
               replayLabel);
   if (replayPressed && !m_exitSequence) {
@@ -1562,6 +1702,8 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
 }
 
 void AppGL::menuGoBack() {
+  m_storyOpen = false;
+  m_codexOpen = false;
   const int previous = m_prevMenuPage;
   m_prevMenuPage = 0;
   m_menuPage = (previous > 0 && previous != m_menuPage) ? previous : 0;
@@ -1609,21 +1751,89 @@ void AppGL::drawMenu() {
   ImVec2 menuCenter(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
 
   // Фиксированный монолитный белый аэрокосмический корпус для всех экранов
-  const float termW = std::min(std::max(io.DisplaySize.x * 0.90f, 960.0f), 1180.0f);
-  const float termH = std::min(std::max(io.DisplaySize.y * 0.86f, 620.0f), 740.0f);
+  const float termW = std::min(1180.0f, std::max(280.0f, io.DisplaySize.x * 0.94f));
+  const float termH = std::min(std::clamp(io.DisplaySize.y * 0.92f, 240.0f, 740.0f),
+                               std::max(240.0f, io.DisplaySize.y - 16.0f));
+  // Вкладки живут отдельной плашкой слева НАД окном терминала (не в его шапке):
+  // 40px высоты плашки + 8px зазор, окно терминала ниже на tabsBarH.
+  const float tabsBarH = 48.0f;
+  const float winH = std::max(160.0f, termH - tabsBarH);
+  const float blockLeftX = menuCenter.x - termW * 0.5f;
+  const float blockTopY = menuCenter.y - termH * 0.5f;
 
-  ImGui::SetNextWindowPos(menuCenter, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImVec2(termW, termH), ImGuiCond_Always);
   ImGuiWindowFlags menuFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
                                ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse;
+
+  // Отдельная плашка вкладок слева над окном терминала — вне его корпуса,
+  // на прозрачном фоне поверх арта (раньше вкладки были в шапке окна справа).
+  {
+    const char* tabLabels[4] = {
+        uiRu("МЕНЮ", "MAIN"), uiRu("НАСТРОЙКИ", "SETTINGS"),
+        uiRu("АНГАР", "HANGAR"), uiRu("АРХИВ", "ARCHIVE")};
+    const int tabPages[4] = {0, 1, 6, 5};
+    const float tabH = 32.0f;
+    ImGui::SetNextWindowPos(ImVec2(blockLeftX, blockTopY), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(termW, tabsBarH - 8.0f), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 4.0f));
+    const ImGuiWindowFlags tabsFlags =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar;
+    if (ImGui::Begin("##MenuTabs", nullptr, tabsFlags)) {
+      ImGui::SetWindowFontScale(1.06f);
+      ImDrawList* tdl = ImGui::GetWindowDrawList();
+      auto headerTab = [&](const char* label, int pageIdx) {
+        const ImVec2 ts = ImGui::CalcTextSize(label);
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const ImVec2 size(ts.x + 26.0f, tabH);
+        const ImVec2 p1(p.x + size.x, p.y + size.y);
+        const bool pressed = ImGui::InvisibleButton(label, size);
+        const bool hovered = ImGui::IsItemHovered();
+        const bool focused = ImGui::IsItemFocused();
+        const bool active = (m_menuPage == pageIdx) ||
+                            (pageIdx == 5 && (m_menuPage == 2 || m_menuPage == 3 || m_menuPage == 4));
+        if (active) {
+          tdl->AddRectFilled(p, p1, IM_COL32(16, 34, 50, 215), 8.0f);
+          tdl->AddRect(p, p1, menuui::alphaOf(menuui::kAccentU32, 120), 8.0f, 0, 1.0f);
+        } else if (hovered || focused) {
+          tdl->AddRectFilled(p, p1, IM_COL32(14, 25, 36, 180), 8.0f);
+        }
+        if (focused) {
+          tdl->AddRect(ImVec2(p.x - 2.0f, p.y - 2.0f), ImVec2(p1.x + 2.0f, p1.y + 2.0f),
+                       menuui::alphaOf(menuui::kAccentU32, 200), 10.0f, 0, 1.5f);
+        }
+        const ImU32 col = active ? ImGui::GetColorU32(menuui::kText)
+                                 : ((hovered || focused) ? ImGui::GetColorU32(menuui::kTextDim)
+                                                         : ImGui::GetColorU32(menuui::kTextMute));
+        tdl->AddText(ImVec2(p.x + (size.x - ts.x) * 0.5f, p.y + (size.y - ts.y) * 0.5f), col, label);
+        if (pressed && m_menuPage != pageIdx) {
+          // Переход по вкладкам закрывает журнал/кодекс: иначе оверлей
+          // остаётся висеть поверх другой страницы.
+          m_storyOpen = false;
+          m_codexOpen = false;
+          m_prevMenuPage = 0;
+          m_menuPage = pageIdx;
+          m_pageTransitionTimer = 0.0f;
+          m_audio.playBlip();
+        }
+      };
+      ImGui::SetCursorPos(ImVec2(0.0f, 4.0f));
+      for (int i = 0; i < 4; ++i) {
+        if (i > 0) ImGui::SameLine(0.0f, 6.0f);
+        headerTab(tabLabels[i], tabPages[i]);
+      }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+  }
 
   // === Cold Obsidian Console Theme ===: обсидиановое стекло + бирюзовые акценты, без янтарной «радуги»
   const float winBgAlpha = (m_menuPage == 6) ? 0.0f : 0.96f;
   ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.012f, 0.020f, 0.030f, winBgAlpha));
   ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.47f, 0.63f, 0.71f, 0.20f));
   ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.07f, 0.14f, 0.22f, 0.85f));
-  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.13f, 0.34f, 0.46f, 0.98f));
-  ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.18f, 0.46f, 0.60f, 1.00f));
+  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.10f, 0.24f, 0.34f, 0.95f));
+  ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.13f, 0.32f, 0.44f, 1.00f));
   ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.90f, 0.95f, 0.99f, 1.00f));
   ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.25f, 0.40f, 0.52f, 0.50f));
   ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.05f, 0.10f, 0.16f, 0.90f));
@@ -1634,9 +1844,15 @@ void AppGL::drawMenu() {
   ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.15f, 0.38f, 0.52f, 0.98f));
   ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(0.20f, 0.50f, 0.66f, 1.00f));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f);
-  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f, 14.0f));
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
+  // Позиция/размер главного окна — непосредственно перед его Begin:
+  // pending-настройки ImGui одни, окно вкладок выше перехватило бы их.
+  ImGui::SetNextWindowPos(
+      ImVec2(menuCenter.x, blockTopY + tabsBarH + winH * 0.5f), ImGuiCond_Always,
+      ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(termW, winH), ImGuiCond_Always);
   ImGui::Begin("MainMenu", nullptr, menuFlags);
   ImGui::SetWindowFontScale(1.06f);
 
@@ -1647,7 +1863,7 @@ void AppGL::drawMenu() {
     ImDrawList* tdl = ImGui::GetWindowDrawList();
     const ImVec2 tpos = ImGui::GetCursorScreenPos();
     const float gw = ImGui::GetContentRegionAvail().x;
-    const float headerH = 44.0f;
+    const float headerH = 52.0f;
 
     tdl->AddRectFilled(ImVec2(tpos.x - 4.0f, tpos.y - 4.0f),
                        ImVec2(tpos.x + gw + 4.0f, tpos.y + headerH),
@@ -1657,72 +1873,30 @@ void AppGL::drawMenu() {
                  menuui::kRuleU32, 1.0f);
 
     // Бренд: акцентный тик, имя модуля и системная подпись.
-    tdl->AddRectFilled(ImVec2(tpos.x + 12.0f, tpos.y + 12.0f),
-                       ImVec2(tpos.x + 14.0f, tpos.y + 30.0f),
+    // Вкладок в шапке больше нет — они отдельной плашкой над окном (см. ##MenuTabs).
+    tdl->AddRectFilled(ImVec2(tpos.x + 12.0f, tpos.y + 16.0f),
+                       ImVec2(tpos.x + 14.0f, tpos.y + 36.0f),
                        menuui::kAccentU32, 1.0f);
-    tdl->AddText(ImVec2(tpos.x + 24.0f, tpos.y + 7.0f),
+    tdl->AddText(ImVec2(tpos.x + 24.0f, tpos.y + 11.0f),
                  ImGui::GetColorU32(menuui::kText), "ASTRO-VOYAGER");
-    tdl->AddText(ImVec2(tpos.x + 24.0f, tpos.y + 25.0f),
+    tdl->AddText(ImVec2(tpos.x + 24.0f, tpos.y + 29.0f),
                  ImGui::GetColorU32(menuui::kTextMute),
                  uiRu("СМК-01 // МОДУЛЬ ЕГОРКИ", "SMK-01 // EGOR MODULE"));
-
-    // Вкладки: тихие подписи, активная — подчёркивание, без циановых плашек.
-    auto headerTab = [&](const char* label, int pageIdx) {
-      const ImVec2 ts = ImGui::CalcTextSize(label);
-      const ImVec2 p = ImGui::GetCursorScreenPos();
-      const bool pressed = ImGui::InvisibleButton(label, ImVec2(ts.x + 18.0f, 28.0f));
-      const bool hovered = ImGui::IsItemHovered();
-      const bool active = (m_menuPage == pageIdx) ||
-                          (pageIdx == 5 && (m_menuPage == 2 || m_menuPage == 3 || m_menuPage == 4));
-      const ImU32 col = active ? ImGui::GetColorU32(menuui::kText)
-                               : (hovered ? ImGui::GetColorU32(menuui::kTextDim)
-                                          : ImGui::GetColorU32(menuui::kTextMute));
-      tdl->AddText(ImVec2(p.x + 9.0f, p.y + 6.0f), col, label);
-      if (active) {
-        tdl->AddRectFilled(ImVec2(p.x + 9.0f, p.y + 26.0f),
-                           ImVec2(p.x + ts.x + 9.0f, p.y + 28.0f),
-                           menuui::kAccentU32, 1.0f);
-      } else if (hovered) {
-        tdl->AddRectFilled(ImVec2(p.x + 9.0f, p.y + 27.0f),
-                           ImVec2(p.x + ts.x + 9.0f, p.y + 28.0f),
-                           menuui::alphaOf(menuui::kAccentU32, 90), 1.0f);
-      }
-      if (pressed && m_menuPage != pageIdx) {
-        m_prevMenuPage = 0;
-        m_menuPage = pageIdx;
-        m_pageTransitionTimer = 0.0f;
-        m_audio.playBlip();
-      }
-    };
-
-    const char* tabLabels[4] = {
-        uiRu("МЕНЮ", "MAIN"), uiRu("НАСТРОЙКИ", "SETTINGS"),
-        uiRu("АНГАР", "HANGAR"), uiRu("АРХИВ", "ARCHIVE")};
-    const int tabPages[4] = {0, 1, 6, 5};
-    float tabsW = 0.0f;
-    for (int i = 0; i < 4; ++i) {
-      tabsW += ImGui::CalcTextSize(tabLabels[i]).x + 18.0f;
-    }
-    tabsW += 3.0f * 4.0f;
-    ImGui::SetCursorScreenPos(ImVec2(tpos.x + gw - tabsW, tpos.y + 6.0f));
-    for (int i = 0; i < 4; ++i) {
-      if (i > 0) ImGui::SameLine(0.0f, 4.0f);
-      headerTab(tabLabels[i], tabPages[i]);
-    }
 
     ImGui::SetCursorScreenPos(ImVec2(tpos.x, tpos.y + headerH + 8.0f));
   }
 
   const float availH = ImGui::GetContentRegionAvail().y;
   // Резервируем место под нижнюю аппаратную планку переключателей
-  const float colAreaH = availH - 8.0f;
+  // Резерв под закреплённую строку «назад» (36+6) и нижнюю планку тумблеров (~44px).
+  const float colAreaH = std::max(120.0f, availH - 88.0f);
 
   const bool workshopPage = (m_menuPage == 6);
   ImGui::PushStyleColor(ImGuiCol_ChildBg,
                         workshopPage ? ImVec4(0.0f, 0.0f, 0.0f, 0.0f)
-                                     : ImVec4(0.024f, 0.043f, 0.063f, 0.72f));
-  ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.47f, 0.63f, 0.71f, 0.16f));
-  ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
+                                     : ImVec4(0.024f, 0.043f, 0.063f, 0.88f));
+  ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.47f, 0.63f, 0.71f, 0.30f));
+  ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 10.0f);
 
   if (m_menuPage == 1) {
     if (ImGui::BeginChild("##pageSettings", ImVec2(-1.0f, colAreaH), true)) {
@@ -1732,7 +1906,98 @@ void AppGL::drawMenu() {
 
       RenderSettings& menuSettings = m_sceneManager->getSettings();
       bool menuChanged = false;
+      bool presetJustApplied = false;  // клик пресета не должен сбрасываться в Custom в конце кадра
 
+      // Пресеты графики общие для быстрых настроек и вкладки «Графика».
+      const float qBtnW =
+          (ImGui::GetContentRegionAvail().x - 3.0f * ImGui::GetStyle().ItemSpacing.x) / 4.0f;
+      const bool richPlanet = menuSettings.planetRelief && menuSettings.planetAtmosphere &&
+                              menuSettings.planetHiResMesh;
+      const PerfPreset presetNow = m_sceneManager->getPreset();
+      auto presetBtn = [&](const char* label, bool active) {
+        if (active) {
+          ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.55f, 0.72f, 0.95f));
+          ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.03f, 0.08f, 0.12f, 1.0f));
+        }
+        const bool pressed = ImGui::Button(label, ImVec2(qBtnW, 28.0f));
+        if (pressed) presetJustApplied = true;
+        if (active) ImGui::PopStyleColor(2);
+        return pressed;
+      };
+
+      // Быстрые настройки: то, ради чего в меню заходят чаще всего, — на первом экране.
+      menuSection(m_headingFont, uiRu("Быстрые настройки", "QUICK SETTINGS"));
+      {
+        // Подпись — фиксированная колонка слева, слайдер — справа от неё:
+        // раньше подпись ImGui рисовал в конце длинного фрейма, и ползунок
+        // оказывался в ~240px от своей подписи (главная претензия дизайнера).
+        const float quickAvail = ImGui::GetContentRegionAvail().x;
+        const char* quickVolText = uiRu("Общая громкость", "Master volume");
+        const char* quickSensText =
+            uiRu("Чувствительность мыши (1.00 — обычная)", "Mouse sensitivity (1.00 — normal)");
+        const float quickLabelW =
+            std::max(ImGui::CalcTextSize(quickVolText).x, ImGui::CalcTextSize(quickSensText).x);
+        const float quickLabelCol =
+            std::min(quickLabelW + 12.0f, std::max(200.0f, quickAvail * 0.45f));
+        const float quickSliderW = std::max(120.0f, quickAvail - quickLabelCol - 8.0f);
+        ImGui::TextUnformatted(quickVolText);
+        ImGui::SameLine(quickLabelCol);
+        ImGui::SetNextItemWidth(quickSliderW);
+        if (ImGui::SliderInt("##quickVol", &m_audioVolume, 0, 100, "%d%%")) {
+          m_audio.setVolume(static_cast<float>(m_audioVolume) / 100.0f);
+        }
+        ImGui::TextUnformatted(quickSensText);
+        ImGui::SameLine(quickLabelCol);
+        ImGui::SetNextItemWidth(quickSliderW);
+        ImGui::SliderFloat("##quickSens", &m_mouseSensitivity, 0.3f, 3.0f, "%.2f");
+        ImGui::PushID("quickPresets");
+        if (presetBtn("Ultra", presetNow == PerfPreset::Ultra && richPlanet && m_aaMode == 1)) {
+          m_sceneManager->applyPreset(PerfPreset::Ultra);
+          menuSettings.planetRelief = true;
+          menuSettings.planetAtmosphere = true;
+          menuSettings.planetHiResMesh = true;
+          m_sceneManager->setFxaa(true);
+          m_aaMode = 1;
+          menuChanged = true;
+        }
+        ImGui::SameLine();
+        if (presetBtn("High", presetNow == PerfPreset::Med && richPlanet && m_aaMode == 1)) {
+          m_sceneManager->applyPreset(PerfPreset::Med);
+          menuSettings.planetRelief = true;
+          menuSettings.planetAtmosphere = true;
+          menuSettings.planetHiResMesh = true;
+          m_sceneManager->setFxaa(true);
+          m_aaMode = 1;
+          menuChanged = true;
+        }
+        ImGui::SameLine();
+        if (presetBtn("Balanced", presetNow == PerfPreset::Med && richPlanet && m_aaMode == 0)) {
+          m_sceneManager->applyPreset(PerfPreset::Med);
+          menuSettings.planetRelief = true;
+          menuSettings.planetAtmosphere = true;
+          menuSettings.planetHiResMesh = true;
+          m_sceneManager->setFxaa(false);
+          m_aaMode = 0;
+          menuChanged = true;
+        }
+        ImGui::SameLine();
+        if (presetBtn("Fast", presetNow == PerfPreset::Low && !richPlanet && m_aaMode == 0)) {
+          m_sceneManager->applyPreset(PerfPreset::Low);
+          menuSettings.planetRelief = false;
+          menuSettings.planetAtmosphere = false;
+          menuSettings.planetHiResMesh = false;
+          m_sceneManager->setFxaa(false);
+          m_aaMode = 0;
+          menuChanged = true;
+        }
+        ImGui::PopID();
+      }
+      ImGui::Spacing();
+
+      ImGui::PushStyleColor(ImGuiCol_Tab, ImVec4(0.05f, 0.09f, 0.14f, 0.55f));
+      ImGui::PushStyleColor(ImGuiCol_TabHovered, ImVec4(0.10f, 0.22f, 0.32f, 0.85f));
+      ImGui::PushStyleColor(ImGuiCol_TabActive, ImVec4(0.08f, 0.20f, 0.30f, 0.95f));
+      ImGui::PushStyleVar(ImGuiStyleVar_TabRounding, 4.0f);
       if (ImGui::BeginTabBar("##SettingsTabs", ImGuiTabBarFlags_None)) {
         if (ImGui::BeginTabItem(uiRu("Графика", "Graphics"))) {
           ImGui::Spacing();
@@ -1743,6 +2008,7 @@ void AppGL::drawMenu() {
               uiRu("Багровый горизонт", "Crimson Horizon"),
               uiRu("Изумрудная туманность", "Emerald Sanctuary"),
               uiRu("Фиолетовый рубеж", "Violet Frontier")};
+          ImGui::SetNextItemWidth(340.0f);
           if (ImGui::Combo(uiRu("Фон", "Background"), &m_menuBackground, backgroundNames, 5)) {
             menuChanged = true;
           }
@@ -1760,48 +2026,6 @@ void AppGL::drawMenu() {
                                     "Procedural GPU accretion disk with zero CPU JPEG decompression overhead."));
           }
 
-          ImGui::Spacing();
-          menuSection(m_headingFont, uiRu("Качество графики", "Graphics quality"));
-          float qBtnW = (ImGui::GetContentRegionAvail().x - 3.0f * ImGui::GetStyle().ItemSpacing.x) / 4.0f;
-          if (ImGui::Button("Ultra", ImVec2(qBtnW, 0.0f))) {
-            m_sceneManager->applyPreset(PerfPreset::Ultra);
-            menuSettings.planetRelief = true;
-            menuSettings.planetAtmosphere = true;
-            menuSettings.planetHiResMesh = true;
-            m_sceneManager->setFxaa(true);
-            m_aaMode = 1;
-            menuChanged = true;
-          }
-          ImGui::SameLine();
-          if (ImGui::Button("High", ImVec2(qBtnW, 0.0f))) {
-            m_sceneManager->applyPreset(PerfPreset::Med);
-            menuSettings.planetRelief = true;
-            menuSettings.planetAtmosphere = true;
-            menuSettings.planetHiResMesh = true;
-            m_sceneManager->setFxaa(true);
-            m_aaMode = 1;
-            menuChanged = true;
-          }
-          ImGui::SameLine();
-          if (ImGui::Button("Balanced", ImVec2(qBtnW, 0.0f))) {
-            m_sceneManager->applyPreset(PerfPreset::Med);
-            menuSettings.planetRelief = true;
-            menuSettings.planetAtmosphere = true;
-            menuSettings.planetHiResMesh = true;
-            m_sceneManager->setFxaa(false);
-            m_aaMode = 0;
-            menuChanged = true;
-          }
-          ImGui::SameLine();
-          if (ImGui::Button("Fast", ImVec2(qBtnW, 0.0f))) {
-            m_sceneManager->applyPreset(PerfPreset::Low);
-            menuSettings.planetRelief = false;
-            menuSettings.planetAtmosphere = false;
-            menuSettings.planetHiResMesh = false;
-            m_sceneManager->setFxaa(false);
-            m_aaMode = 0;
-            menuChanged = true;
-          }
 
           ImGui::Spacing();
           menuSection(m_headingFont, uiRu("Поверхности планет и атмосфера (v4.3.0)", "Planetary Surfaces & Atmosphere (v4.3.0)"));
@@ -1925,16 +2149,19 @@ void AppGL::drawMenu() {
         if (ImGui::BeginTabItem(uiRu("Полёт", "Flight"))) {
           ImGui::Spacing();
           menuSection(m_headingFont, uiRu("Сложность экспедиции", "Game"));
-          const char* diffNames[] = {"Easy", "Normal", "Hard"};
-          ImGui::Combo("Difficulty", &m_difficulty, diffNames, 3);
+          const char* diffNames[] = {
+              uiRu("Лёгкая", "Easy"), uiRu("Обычная", "Normal"), uiRu("Сложная", "Hard")};
+          ImGui::SetNextItemWidth(340.0f);
+          ImGui::Combo(uiRu("Сложность", "Difficulty"), &m_difficulty, diffNames, 3);
           const DifficultyTuning menuTune = difficultyTuning(m_difficulty);
           ImGui::SetWindowFontScale(0.85f);
           ImGui::TextColored(
-              ImVec4(0.6f, 0.62f, 0.68f, 1.0f),
-              "Jump cost x%.1f, star refuel x%.1f, radiation x%.1f, hints %s",
+              menuui::kTextDim,
+              uiRu("Стоимость прыжка ×%.1f, дозаправка у звезды ×%.1f, радиация ×%.1f, подсказки: %s",
+                   "Jump cost x%.1f, star refuel x%.1f, radiation x%.1f, hints: %s"),
               menuTune.jumpCostK, menuTune.starFuelK, menuTune.radiationK,
-              menuTune.hints ? "on" : "off");
-          ImGui::SetWindowFontScale(1.0f);
+              menuTune.hints ? uiRu("вкл", "on") : uiRu("выкл", "off"));
+          ImGui::SetWindowFontScale(1.06f);  // базовый масштаб задаётся в drawMenu
 
           ImGui::Spacing();
           menuSection(m_headingFont, uiRu("Небесные элементы", "Celestial elements"));
@@ -1964,23 +2191,32 @@ void AppGL::drawMenu() {
               const char* label;
               int* key;
             };
-            const KeyRow keyRows[5] = {{"Colony", &m_keyColony},
-                                       {"Camera view", &m_keyView},
-                                       {"Navigation", &m_keyMap},
-                                       {"Journal", &m_keyJournal},
-                                       {"Cine tour", &m_keyTour}};
+            const KeyRow keyRows[5] = {{uiRu("Колония", "Colony"), &m_keyColony},
+                                       {uiRu("Режим камеры", "Camera view"), &m_keyView},
+                                       {uiRu("Навигация", "Navigation"), &m_keyMap},
+                                       {uiRu("Журнал", "Journal"), &m_keyJournal},
+                                       {uiRu("Кинотур", "Cine tour"), &m_keyTour}};
             for (int i = 0; i < 5; ++i) {
               ImGui::TextUnformatted(keyRows[i].label);
-              ImGui::SameLine(150.0f);
+              ImGui::SameLine(180.0f);
               const bool capturing = (m_captureKeyFor == i);
               const std::string keyLabel =
                   keyNameForCode(*keyRows[i].key) +
-                  (capturing ? " <press a key>" : "");
+                  (capturing ? uiRu(" <нажмите клавишу>", " <press a key>") : "");
               const std::string btnId =
                   keyLabel + "##keybind" + std::to_string(i);
-              if (ImGui::SmallButton(btnId.c_str())) {
+              if (ImGui::Button(btnId.c_str(), ImVec2(180.0f, 28.0f))) {
                 m_captureKeyFor = capturing ? -1 : i;
               }
+            }
+            if (ImGui::Button(uiRu("Сбросить клавиши", "Reset keys"), ImVec2(160.0f, 28.0f))) {
+              m_keyColony = 67;
+              m_keyView = 86;
+              m_keyMap = 78;
+              m_keyJournal = 74;
+              m_keyTour = 84;
+              m_captureKeyFor = -1;
+              menuChanged = true;
             }
           }
 
@@ -1997,11 +2233,14 @@ void AppGL::drawMenu() {
               {"Esc", uiRu("Назад", "Back")},
           };
           const float shortcutsX = ImGui::GetCursorPosX();
+          const float shortcutsY = ImGui::GetCursorPosY();
           const float shortcutsCol = ImGui::GetContentRegionAvail().x * 0.5f;
           for (int i = 0; i < 8; ++i) {
-            ImGui::SetCursorPosX(shortcutsX + (i % 2) * shortcutsCol);
+            ImGui::SetCursorPos(ImVec2(shortcutsX + (i % 2) * shortcutsCol,
+                                       shortcutsY + (i / 2) * 24.0f));
             drawKeyHint(menuShortcuts[i][0], menuShortcuts[i][1]);
           }
+          ImGui::SetCursorPosY(shortcutsY + 4.0f * 24.0f);
 
           ImGui::Spacing();
           menuSection(m_headingFont, uiRu("Геймпад / Контроллер (Steam Deck)", "Gamepad / Controller (Steam Deck)"));
@@ -2128,33 +2367,15 @@ void AppGL::drawMenu() {
         }
         ImGui::EndTabBar();
       }
-      if (menuChanged) {
+      ImGui::PopStyleVar();
+      ImGui::PopStyleColor(3);
+      if (menuChanged && !presetJustApplied) {
         m_userOverrodePreset = true;
         m_benchmarking = false;
         m_sceneManager->setPreset(PerfPreset::Custom);
       }
 
       ImGui::Spacing();
-      ImGui::Separator();
-      ImGui::Spacing();
-      ImGui::TextColored(menuui::kAccentDim, "%s",
-                         uiRu("[ ПРОФИЛЬ КОМАНДИРА ]", "[ COMMANDER PROFILE ]"));
-      ImGui::SameLine();
-      if (ImGui::Button(uiRu("Сохранить (F9)", "Save (F9)"), ImVec2(150.0f, 24.0f))) {
-        saveProfileNow(false);
-      }
-      ImGui::SameLine();
-      if (ImGui::Button(uiRu("Загрузить (F10)", "Load (F10)"), ImVec2(150.0f, 24.0f))) {
-        loadProfileNow(false);
-      }
-      if (!m_saveStatus.empty()) {
-        ImGui::TextColored(ImVec4(0.40f, 0.78f, 0.62f, 1.0f), "%s", m_saveStatus.c_str());
-      }
-
-      ImGui::Dummy(ImVec2(0.0f, 6.0f));
-      if (drawBackRow(uiRu("Назад в тактический режим", "Back to tactical console"))) {
-        menuGoBack();
-      }
     }
     ImGui::EndChild();
   } else if (m_menuPage == 2) {
@@ -2163,18 +2384,14 @@ void AppGL::drawMenu() {
                   uiRu("Управление, процедуры и горячие клавиши",
                        "Controls, procedures and hotkeys"));
       drawHelpContent();
-      ImGui::Dummy(ImVec2(0.0f, 6.0f));
-      if (drawBackRow(uiRu("Назад в тактический режим", "Back to tactical console"))) {
-        menuGoBack();
-      }
     }
     ImGui::EndChild();
   } else if (m_menuPage == 3) {
     if (ImGui::BeginChild("##pageVersion", ImVec2(-1.0f, colAreaH), true)) {
       const std::string verSubtitle =
           std::string("ASTRO-VOYAGER v") + kVersion + " — " +
-          uiRu("наука, спектрометрия, Zettelkasten и сюжетные финалы",
-               "science, spectrometry, Zettelkasten and story finales");
+          uiRu("чёрные дыры Керра, колонии и ремастеры кораблей",
+               "Kerr black holes, colonies and ship remasters");
       pageHeading(m_headingFont, "05", uiRu("ПРИМЕЧАНИЯ К ВЫПУСКУ", "RELEASE NOTES"),
                   verSubtitle.c_str());
 
@@ -2215,37 +2432,39 @@ void AppGL::drawMenu() {
       };
 
       if (ImGui::BeginTabBar("##PatchNotesTabsTerminal")) {
-        if (ImGui::BeginTabItem(uiRu("Что нового (v4.8.0)", "What's New (v4.8.0)"))) {
-          releaseHeading(uiRu("01  Научные высадки и спектрометрия минералов",
-                              "01  Planetary Landing & Science Spectrometry"));
-          releaseBullet(uiRu("Высадка на поверхность небесных тел: Earth, Mars, Moon, Europa, Titan и экзопланеты.",
-                             "Surface landing on Earth, Mars, Moon, Europa, Titan and exoplanets."));
-          releaseBullet(uiRu("Рентгенофлуоресцентная спектрометрия, нейтронно-гамма анализ и механический пробоотбор грунта.",
-                             "X-ray fluorescence spectrometry, neutron-gamma analysis and mechanical core sampling."));
+        if (ImGui::BeginTabItem(uiRu("Что нового (v5.1.17)", "What's New (v5.1.17)"))) {
+          releaseHeading(uiRu("01  Вращающиеся чёрные дыры Керра и события глубокого космоса",
+                              "01  Kerr Rotating Black Holes & Deep Space Events"));
+          releaseBullet(uiRu("Параметр спина, эргосфера, тень Бардина и увлечение систем отсчёта Лензе–Тирринга.",
+                             "Spin parameter, ergosphere, Bardeen shadow and Lense–Thirring frame dragging."));
+          releaseBullet(uiRu("Случайные встречи: сигналы SOS, блуждающие астероиды и зонды-реликты с радар-сканером.",
+                             "Emergent encounters: SOS signals, rogue asteroids and relic probes with a radar scanner."));
 
-          releaseHeading(uiRu("02  Бортовая база знаний Zettelkasten",
-                              "02  Onboard Zettelkasten Knowledge Base"));
-          releaseBullet(uiRu("Атомарные карточки знаний с двунаправленными ссылками и отслеживанием цитирований.",
-                             "Atomic knowledge cards with bidirectional links and citation tracking."));
-          releaseBullet(uiRu("Ментальный синаптический резонанс для синтеза новых междисциплинарных научных концепций.",
-                             "Synaptic resonance minigame for synthesizing new interdisciplinary scientific concepts."));
+          releaseHeading(uiRu("02  Кинематографичное главное меню",
+                              "02  Cinematic Main Menu"));
+          releaseBullet(uiRu("Пять сцен отлёта от каждого фона меню и живой аккреционный диск при наведении на пункты.",
+                             "Five exit departure sequences, one per menu background, and a live accretion disk on hover."));
+          releaseBullet(uiRu("Быстрые настройки громкости, чувствительности мыши и качества графики — на первом экране настроек.",
+                             "Quick volume, mouse sensitivity and graphics-quality controls on the first settings screen."));
 
-          releaseHeading(uiRu("03  Калибровка орбитального масштаба",
-                              "03  Orbital Scale LOD & Station Proportions"));
-          releaseBullet(uiRu("Плавный дистанционный LOD станций с естественными пропорциями относительно Земли и Луны.",
-                             "Smooth distance-based station LOD with natural proportions relative to Earth and Moon."));
+          releaseHeading(uiRu("03  Колонии: районы, посадка и энергосеть",
+                              "03  Colonies: Districts, Landing & Power Grid"));
+          releaseBullet(uiRu("Девять функциональных районов поселения с дорогами к хабам и столичным центром.",
+                             "Nine functional settlement districts with hub roads and a capital civic anchor."));
+          releaseBullet(uiRu("Здания стоят на локальной нормали поверхности; электросеть видна только вблизи.",
+                             "Buildings sit on the local surface normal; the power grid appears only up close."));
 
-          releaseHeading(uiRu("04  Сюжетная прогрессия и FUI-интерфейс",
-                              "04  Narrative Progression & Sci-Fi FUI"));
-          releaseBullet(uiRu("Карточка текущей директивы экспедиции в главном меню с быстрым варп-прыжком к цели.",
-                             "Expedition directive card in the main menu with a direct warp jump to the objective."));
-          releaseBullet(uiRu("Контрастные рамки, технические маркеры и спокойная типографика без визуального шума.",
-                             "Crisp borders, technical markers and calm typography without visual noise."));
+          releaseHeading(uiRu("04  Ремастеры кораблей",
+                              "04  Ship Remasters"));
+          releaseBullet(uiRu("Interstellar Ark: закрытый герметичный барабан, бронированный командный модуль, полые сопла.",
+                             "Interstellar Ark: closed pressure drum, armored command module, hollow engine bells."));
+          releaseBullet(uiRu("Ring Ship: усиленные кольца варпа, бронированные обтекатели и ребристая корма.",
+                             "Ring Ship: reinforced warp rings, armored fairings and a ribbed stern cluster."));
 
-          releaseHeading(uiRu("05  Семь путей финала человечества",
-                              "05  Seven Endings for Humanity"));
-          releaseBullet(uiRu("Колония на M13, Дальний горизонт, Возрождение Солнца, Временная петля Sgr A*, Орбитальный Ковчег, Гиперпрорыв Егорки-6 и Пятый Межвселенский Альянс Арсения.",
-                             "New Home Colony, Far Horizon, Solar Rebirth, Sgr A* Time Loop, Ark Citadel, Egorka-6 Hyper-Breakthrough and Arseny's Fifth Universe Alliance."));
+          releaseHeading(uiRu("05  Оптимизация ассетов",
+                              "05  Asset Optimization"));
+          releaseBullet(uiRu("Пакет моделей сжат с 3,47 ГБ до ~228 МБ без потери качества; загрузчик моделей усилен валидацией.",
+                             "Model pack shrunk from 3.47 GB to ~228 MB without quality loss; model loader validation hardened."));
           ImGui::EndTabItem();
         }
 
@@ -2286,29 +2505,27 @@ void AppGL::drawMenu() {
                              "v4.5 - v4.7  Astrophysics Suite: romance, supernovae, kilonovae, TDE, Pillars of Creation and Crab pulsar wind."));
           releaseBullet(uiRu("v4.8.0  Science & Zettelkasten: научные высадки, XRF-спектрометрия, граф знаний и семь финалов.",
                              "v4.8.0  Science & Zettelkasten: landings, XRF spectrometry, knowledge graph and seven endings."));
-          releaseBullet(uiRu("v5.0.0  Release 1.0: финальный коммерческий AAA-релиз.",
-                             "v5.0.0  Release 1.0: full commercial AAA release."));
+          releaseBullet(uiRu("v5.1 - v5.3  Релизная полировка: Керр, районы колоний, ремастеры кораблей; подготовка первого релиза на игровые площадки.",
+                             "v5.1 - v5.3  Release polish: Kerr, colony districts, ship remasters; first store release in preparation."));
           ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
       }
 
-      ImGui::Dummy(ImVec2(0.0f, 6.0f));
-      if (drawBackRow(uiRu("Назад в тактический режим", "Back to tactical console"))) {
-        menuGoBack();
-      }
     }
     ImGui::EndChild();
   } else if (m_menuPage == 5) {
     if (ImGui::BeginChild("##pageArchive", ImVec2(-1.0f, colAreaH), true)) {
       pageHeading(m_headingFont, "06", uiRu("АРХИВ И КОДЕКС", "ARCHIVE & CODEX"),
-                  uiRu("Журнал, открытия, реплики экипажа, справка и релиз",
-                       "Journal, discoveries, crew voices, help and release notes"));
+                  uiRu("Журнал, кодекс, голоса и справка",
+                       "Journal, codex, voices and help"));
 
       auto archiveOverlay = [&](const char* label, const char* hint, bool& openFlag) {
         const float rowW = ImGui::GetContentRegionAvail().x;
-        if (drawMenuAction(label, ImVec2(rowW, 40.0f), false, hint)) {
+        if (drawMenuAction(label, ImVec2(rowW, 48.0f), false, hint)) {
           m_prevMenuPage = 5;
+          if (&openFlag == &m_storyOpen) m_codexOpen = false;
+          else m_storyOpen = false;
           openFlag = true;
           m_audio.playBlip();
         }
@@ -2317,7 +2534,9 @@ void AppGL::drawMenu() {
 
       auto archiveEntry = [&](const char* label, const char* hint, int pageIdx) {
         const float rowW = ImGui::GetContentRegionAvail().x;
-        if (drawMenuAction(label, ImVec2(rowW, 40.0f), false, hint)) {
+        if (drawMenuAction(label, ImVec2(rowW, 48.0f), false, hint)) {
+          m_storyOpen = false;
+          m_codexOpen = false;
           m_prevMenuPage = m_menuPage;
           m_menuPage = pageIdx;
           m_pageTransitionTimer = 0.0f;
@@ -2327,20 +2546,16 @@ void AppGL::drawMenu() {
       };
 
       archiveOverlay(uiRu("БОРТОВОЙ ЖУРНАЛ", "PILOT LOGBOOK"),
-                     uiRu("Хроника экспедиции и открытые сюжетные записи", "Expedition chronicle and unlocked story entries"), m_storyOpen);
+                     uiRu("Хроника экспедиции", "Expedition chronicle"), m_storyOpen);
       archiveOverlay(uiRu("КОДЕКС ОТКРЫТИЙ", "DISCOVERY CODEX"),
-                     uiRu("Исследованные объекты, научные выводы и очки исследований", "Catalogued objects, science findings and research points"), m_codexOpen);
+                     uiRu("Открытия и наука", "Discoveries and science"), m_codexOpen);
       archiveEntry(uiRu("КАТАЛОГ ГОЛОСОВ ЭКИПАЖА", "CREW VOICE ARCHIVE"),
-                   uiRu("Реплики Мии, Елены и Егорки с озвучкой", "Mia, Elena and Egorka voice lines"), 4);
+                   uiRu("Реплики экипажа", "Crew voice lines"), 4);
       archiveEntry(uiRu("БОРТОВАЯ СПРАВКА И УПРАВЛЕНИЕ", "HELP & FLIGHT CONTROLS"),
-                   uiRu("Раскладка клавиш и бортовые процедуры", "Key bindings and avionics procedures"), 2);
+                   uiRu("Клавиши и процедуры", "Keys and procedures"), 2);
       archiveEntry(uiRu("ПРИМЕЧАНИЯ К ВЫПУСКУ", "RELEASE NOTES"),
-                   uiRu("История изменений и научная база сборки", "Changelog and science baseline"), 3);
+                   uiRu("История изменений", "Changelog"), 3);
 
-      ImGui::Dummy(ImVec2(0.0f, 6.0f));
-      if (drawBackRow(uiRu("Назад в главное меню", "Back to main menu"))) {
-        menuGoBack();
-      }
     }
     ImGui::EndChild();
   } else if (m_menuPage == 4) {
@@ -2349,19 +2564,55 @@ void AppGL::drawMenu() {
     drawWorkshopPage(colAreaH);
   } else {
     if (ImGui::BeginChild("##pageFallback", ImVec2(-1.0f, colAreaH), true)) {
-      ImGui::Text("Help - Controls");
+      pageHeading(m_headingFont, "03", uiRu("БОРТОВАЯ СПРАВКА", "AVIONICS HELP"),
+                  uiRu("Управление, процедуры и горячие клавиши",
+                       "Controls, procedures and hotkeys"));
       drawHelpContent();
-      ImGui::Spacing();
-      ImGui::Separator();
-      ImGui::Spacing();
-      if (ImGui::Button("Back", ImVec2(200.0f, 26.0f))) {
-        menuGoBack();
-      }
     }
     ImGui::EndChild();
   }
   ImGui::PopStyleVar();
   ImGui::PopStyleColor(2);
+
+  // Закреплённая строка: «назад» всегда видна без прокрутки страницы.
+  ImGui::Dummy(ImVec2(0.0f, 6.0f));
+  {
+    const ImVec2 footerRowPos = ImGui::GetCursorScreenPos();
+    const float footerAvailW = ImGui::GetContentRegionAvail().x;
+    const char* backLabel = uiRu("Назад в главное меню", "Back to main menu");
+    int backDest = 0;
+    if (m_menuPage == 2 || m_menuPage == 3 || m_menuPage == 4) {
+      backLabel = uiRu("Назад в архив", "Back to archive");
+      backDest = 5;
+    }
+    if (drawBackRow(backLabel)) {
+      m_storyOpen = false;
+      m_codexOpen = false;
+      m_prevMenuPage = (backDest == 5) ? 5 : m_menuPage;
+      m_menuPage = backDest;
+      m_pageTransitionTimer = 0.0f;
+      m_audio.playBlip();
+    }
+    if (m_menuPage == 1) {
+      ImGui::SetCursorScreenPos(ImVec2(footerRowPos.x + std::max(0.0f, footerAvailW - 308.0f),
+                                       footerRowPos.y));
+      if (ImGui::Button(uiRu("Сохранить (F9)", "Save (F9)"), ImVec2(150.0f, 36.0f))) {
+        saveProfileNow(false);
+      }
+      ImGui::SameLine();
+      if (ImGui::Button(uiRu("Загрузить (F10)", "Load (F10)"), ImVec2(150.0f, 36.0f))) {
+        loadProfileNow(false);
+      }
+      if (!m_saveStatus.empty()) {
+        drawTextClipped(ImGui::GetWindowDrawList(),
+                        ImVec2(footerRowPos.x + 348.0f, footerRowPos.y + 9.0f),
+                        IM_COL32(102, 199, 158, 255), m_saveStatus.c_str(),
+                        std::max(0.0f, footerAvailW - 348.0f - 316.0f));
+      }
+      ImGui::SetCursorScreenPos(ImVec2(footerRowPos.x, footerRowPos.y + 36.0f));
+    }
+  }
+  ImGui::Dummy(ImVec2(0.0f, 2.0f));
 
   // ==========================================
   // НИЖНЯЯ ПАНЕЛЬ: АППАРАТНЫЕ ТУМБЛЕРЫ И СВЕТОДИОДЫ (АКТИВНА НА ВСЕХ СТРАНИЦАХ)
@@ -2384,38 +2635,61 @@ void AppGL::drawMenu() {
                          ImVec2(bpos.x + barW + 4.0f, bpos.y + 36.0f),
                          IM_COL32(6, 12, 18, 235), 4.0f);
     }
-    if (drawAnimatedTactileToggle("WARP", m_toggleWarpStandby, m_togglePosWarp, io.DeltaTime,
-                                  menuui::kLed)) {
+    if (drawAnimatedTactileToggle(uiRu("Варп", "WARP"), m_toggleWarpStandby, m_togglePosWarp,
+                                  io.DeltaTime, menuui::kLed)) {
       m_audio.playBlip();
     }
-    ImGui::SameLine(0.0f, 8.0f);
-    if (drawAnimatedTactileToggle("SHIELDS", m_toggleShieldEco, m_togglePosShield, io.DeltaTime,
-                                  IM_COL32(70, 180, 215, 255))) {
-      m_audio.playBlip();
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("%s", uiRu("Готовность варп-ядра", "Warp standby"));
     }
     ImGui::SameLine(0.0f, 8.0f);
-    if (drawAnimatedTactileToggle("SCANNER", m_toggleDeepRadar, m_togglePosScanner, io.DeltaTime,
-                                  IM_COL32(110, 215, 235, 255))) {
+    if (drawAnimatedTactileToggle(uiRu("Щиты", "SHIELDS"), m_toggleShieldEco, m_togglePosShield,
+                                  io.DeltaTime, IM_COL32(70, 180, 215, 255))) {
       m_audio.playBlip();
+    }
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("%s", uiRu("Щиты: эконом / полные", "Shield eco / full"));
+    }
+    ImGui::SameLine(0.0f, 8.0f);
+    if (drawAnimatedTactileToggle(uiRu("Радар", "SCANNER"), m_toggleDeepRadar, m_togglePosScanner,
+                                  io.DeltaTime, IM_COL32(110, 215, 235, 255))) {
+      m_audio.playBlip();
+    }
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("%s", uiRu("Глубокий радар", "Deep radar"));
     }
     ImGui::SameLine(0.0f, 8.0f);
     if (drawAnimatedTactileToggle("CRT FX", m_menuCrtFx, m_togglePosCrt, io.DeltaTime,
                                   IM_COL32(120, 160, 185, 255))) {
       m_audio.playBlip();
     }
+    if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("%s", uiRu("Анимации и CRT-эффекты меню", "Menu animation & CRT FX"));
+    }
 
-    // Центральный шильдик производителя
-    ImGui::SameLine();
-    ImGui::SetCursorPosX(barW * 0.5f - 80.0f);
-    ImGui::TextColored(menuui::kTextMute, "UNIT BETA-7 // ATLAS-AERO");
+    // Центральный шильдик: только на широких барах, иначе печатается поверх тумблеров.
+    if (barW >= 1040.0f) {
+      ImGui::SameLine();
+      ImGui::SetCursorPosX(barW * 0.5f - 80.0f);
+      ImGui::TextColored(menuui::kTextMute, "UNIT BETA-7 // ATLAS-AERO");
+    }
 
-    // Светодиоды статуса справа
-    ImGui::SameLine(barW - 195.0f);
-    ImGui::TextColored(m_toggleWarpStandby ? menuui::kAccent : ImVec4(0.3f, 0.36f, 0.42f, 1.0f), "● WARP");
-    ImGui::SameLine();
-    ImGui::TextColored(ImVec4(0.35f, 0.80f, 0.94f, 1.0f), "● PWR");
-    ImGui::SameLine();
-    ImGui::TextColored(menuui::kAccentDim, "● COMM");
+    // Светодиоды статуса: честные состояния, на узких барах — только WARP справа.
+    const ImVec4 ledOff(0.3f, 0.36f, 0.42f, 1.0f);
+    if (barW >= 720.0f) {
+      if (barW >= 980.0f) {
+        ImGui::SameLine(barW - 195.0f);
+      } else {
+        ImGui::SameLine(barW - 70.0f);
+      }
+      ImGui::TextColored(m_toggleWarpStandby ? menuui::kAccent : ledOff, "● WARP");
+      if (barW >= 980.0f) {
+        ImGui::SameLine();
+        ImGui::TextColored(!m_exitSequence ? ImVec4(0.35f, 0.80f, 0.94f, 1.0f) : ledOff, "● PWR");
+        ImGui::SameLine();
+        ImGui::TextColored(m_audio.isEgorkaVoicePlaying() ? menuui::kAccentDim : ledOff, "● COMM");
+      }
+    }
   }
 
   // ==========================================
@@ -2487,8 +2761,8 @@ void AppGL::drawMenu() {
   ImGui::PopStyleColor(14);
   if (fontPushed) ImGui::PopFont();
 
-  if (m_storyOpen) drawStoryPanel();
-  if (m_codexOpen) drawCodex();
+  if (m_storyOpen && m_menuPage == 5) drawStoryPanel();
+  if (m_codexOpen && m_menuPage == 5) drawCodex();
   drawPatchNotesModal();
 }
 
@@ -2722,62 +2996,87 @@ void AppGL::drawVoiceCatalogPage(float areaH) {
     ImGui::Separator();
     ImGui::Spacing();
 
-    // Категории каталога
-    if (ImGui::BeginTabBar("##VoiceCatalogCategories", ImGuiTabBarFlags_None)) {
-      if (ImGui::BeginTabItem(uiRu("Экипаж: Миа и Елена (7)", "Crew: Mia & Elena (7)"))) {
-        m_voiceCatalogTab = 0;
-        ImGui::EndTabItem();
+    // Категории каталога: сегментные вкладки по ширине текста (как в шапке меню).
+    const char* voiceTabLabels[4] = {
+        uiRu("Экипаж: Миа и Елена (7)", "Crew: Mia & Elena (7)"),
+        uiRu("Сюжетные диалоги Егорки (6)", "Egorka Story Dialogues (6)"),
+        uiRu("Авионика и телеметрия Егорки (11)", "Egorka Avionics & Telemetry (11)"),
+        uiRu("Все реплики (24)", "All Voice Lines (24)")};
+    const float voiceRowX = ImGui::GetCursorScreenPos().x;
+    const float voiceRowRight = voiceRowX + ImGui::GetContentRegionAvail().x;
+    float voiceNextX = voiceRowX;
+    bool voiceFirstInRow = true;
+    for (int tab = 0; tab < 4; ++tab) {
+      const ImVec2 ts = ImGui::CalcTextSize(voiceTabLabels[tab]);
+      const float w = ts.x + 18.0f;
+      if (!voiceFirstInRow && voiceNextX + w > voiceRowRight) {
+        voiceFirstInRow = true;  // естественный перенос на следующую строку
+      } else if (!voiceFirstInRow) {
+        ImGui::SameLine(0.0f, 4.0f);
       }
-      if (ImGui::BeginTabItem(uiRu("Сюжетные диалоги Егорки (6)", "Egorka Story Dialogues (6)"))) {
-        m_voiceCatalogTab = 1;
-        ImGui::EndTabItem();
+      ImGui::PushID(tab);
+      const ImVec2 p = ImGui::GetCursorScreenPos();
+      const bool pressed = ImGui::InvisibleButton(voiceTabLabels[tab], ImVec2(w, 28.0f));
+      const bool hovered = ImGui::IsItemHovered();
+      const bool focused = ImGui::IsItemFocused();
+      const bool active = (m_voiceCatalogTab == tab);
+      ImDrawList* vdl = ImGui::GetWindowDrawList();
+      if (active || hovered || focused) {
+        vdl->AddRectFilled(p, ImVec2(p.x + w, p.y + 28.0f), menuui::kRowHoverBg, 4.0f);
       }
-      if (ImGui::BeginTabItem(uiRu("Авионика и телеметрия Егорки (11)", "Egorka Avionics & Telemetry (11)"))) {
-        m_voiceCatalogTab = 2;
-        ImGui::EndTabItem();
+      const ImU32 col = active ? menuui::kAccentText
+                               : ((hovered || focused) ? ImGui::GetColorU32(menuui::kText)
+                                                       : ImGui::GetColorU32(menuui::kTextDim));
+      vdl->AddText(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + (28.0f - ts.y) * 0.5f), col,
+                   voiceTabLabels[tab]);
+      if (active) {
+        vdl->AddRectFilled(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + 26.0f),
+                           ImVec2(p.x + (w + ts.x) * 0.5f, p.y + 28.0f),
+                           menuui::kAccentU32, 1.0f);
+      } else if (hovered || focused) {
+        vdl->AddRectFilled(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + 27.0f),
+                           ImVec2(p.x + (w + ts.x) * 0.5f, p.y + 28.0f),
+                           menuui::alphaOf(menuui::kAccentU32, focused ? 160 : 90), 1.0f);
       }
-      if (ImGui::BeginTabItem(uiRu("Все реплики (24)", "All Voice Lines (24)"))) {
-        m_voiceCatalogTab = 3;
-        ImGui::EndTabItem();
+      ImGui::PopID();
+      voiceNextX = p.x + w + 4.0f;
+      voiceFirstInRow = false;
+      if (pressed && m_voiceCatalogTab != tab) {
+        m_voiceCatalogTab = tab;
+        m_audio.playBlip();
       }
-      ImGui::EndTabBar();
     }
 
-    // Быстрый фильтр для сводной вкладки
-    if (m_voiceCatalogTab == 3) {
-      ImGui::Spacing();
-      ImGui::SetNextItemWidth(260.0f);
-      ImGui::InputTextWithHint("##VoiceSearchFilter",
-                               uiRu("Поиск по тексту, файлу или роли...", "Search text, file or role..."),
-                               m_voiceSearchFilter, sizeof(m_voiceSearchFilter));
-      if (m_voiceSearchFilter[0] != '\0') {
-        ImGui::SameLine();
-        if (ImGui::Button(uiRu("Очистить", "Clear"))) {
-          m_voiceSearchFilter[0] = '\0';
-        }
+    // Фильтр работает на всех вкладках, а не только на сводной.
+    ImGui::Spacing();
+    ImGui::SetNextItemWidth(300.0f);
+    ImGui::InputTextWithHint("##VoiceSearchFilter",
+                             uiRu("Поиск по тексту, файлу или роли...", "Search text, file or role..."),
+                             m_voiceSearchFilter, sizeof(m_voiceSearchFilter));
+    if (m_voiceSearchFilter[0] != '\0') {
+      ImGui::SameLine();
+      if (ImGui::Button(uiRu("Очистить", "Clear"))) {
+        m_voiceSearchFilter[0] = '\0';
       }
     }
 
     ImGui::Spacing();
 
     // Область карточек с прокруткой
-    const float scrollH = areaH - ((m_voiceCatalogTab == 3) ? 142.0f : 108.0f);
+    const float scrollH = areaH - 142.0f;
     if (ImGui::BeginChild("##VoiceCardsScroll", ImVec2(-1.0f, scrollH), false)) {
       const float availW = ImGui::GetContentRegionAvail().x;
       const int numCols = (availW >= 680.0f) ? 2 : 1;
       const float colW = (numCols == 2) ? ((availW - 10.0f) * 0.5f) : availW;
-      const float cardH = 175.0f;
+      const float cardH = 210.0f;  // запас под двухстрочный триггер + цитату 72px + кнопку
 
       auto matchesFilter = [&](const VoiceCatalogEntry& e) {
         if (m_voiceSearchFilter[0] == '\0') return true;
-        std::string needle = m_voiceSearchFilter;
-        for (char& c : needle) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        const std::string needle = detail::casefoldUtf8(m_voiceSearchFilter);
 
         auto matchStr = [&](const char* s) {
           if (!s) return false;
-          std::string h = s;
-          for (char& c : h) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-          return h.find(needle) != std::string::npos;
+          return detail::casefoldUtf8(s).find(needle) != std::string::npos;
         };
         return matchStr(e.titleRu) || matchStr(e.titleEn) ||
                matchStr(e.speakerRu) || matchStr(e.speakerEn) ||
@@ -2791,7 +3090,7 @@ void AppGL::drawVoiceCatalogPage(float areaH) {
         if (m_voiceCatalogTab != 3 && e.category != m_voiceCatalogTab) {
           continue;
         }
-        if (m_voiceCatalogTab == 3 && !matchesFilter(e)) {
+        if (!matchesFilter(e)) {
           continue;
         }
 
@@ -2827,14 +3126,18 @@ void AppGL::drawVoiceCatalogPage(float areaH) {
           ImGui::TextColored(ImVec4(0.92f, 0.95f, 0.98f, 1.0f), "%s · %s",
                              uiRu(e.speakerRu, e.speakerEn), uiRu(e.titleRu, e.titleEn));
 
-          // Правый бейдж имени файла
-          const float fnW = ImGui::CalcTextSize(e.filename).x + 12.0f;
-          ImGui::SameLine(std::max(colW - fnW - 14.0f, 100.0f));
-          ImGui::TextColored(ImVec4(0.48f, 0.58f, 0.68f, 0.9f), "%s", e.filename);
+          // Имя файла — отдельной строкой справа: на одной строке с названием
+          // оно перекрывалось при длинных заголовках реплик.
+          const float fnTextW = ImGui::CalcTextSize(e.filename).x;
+          ImGui::SetCursorPosX(std::max(colW - fnTextW - 24.0f, 10.0f));
+          ImGui::TextColored(menuui::kTextMute, "%s", e.filename);
 
-          // Строка 2: Триггерная ситуация
+          // Строка 2: Триггерная ситуация (wrap: длинные описания не должны
+          // уезжать за правый край карточки)
+          ImGui::PushTextWrapPos(colW - 22.0f);
           ImGui::TextColored(menuui::kTextDim, "%s",
                              uiRu(e.triggerRu, e.triggerEn));
+          ImGui::PopTextWrapPos();
 
           ImGui::Spacing();
 
@@ -2843,7 +3146,7 @@ void AppGL::drawVoiceCatalogPage(float areaH) {
           ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 6.0f));
           char quoteId[32];
           snprintf(quoteId, sizeof(quoteId), "##quote_%d", static_cast<int>(i));
-          if (ImGui::BeginChild(quoteId, ImVec2(colW - 14.0f, 54.0f), false,
+          if (ImGui::BeginChild(quoteId, ImVec2(colW - 14.0f, 72.0f), false,
                                 ImGuiWindowFlags_NoScrollbar)) {
             ImGui::PushTextWrapPos(colW - 22.0f);
             ImGui::TextColored(ImVec4(0.35f, 0.85f, 1.0f, 0.95f), "%s",
@@ -2863,7 +3166,7 @@ void AppGL::drawVoiceCatalogPage(float areaH) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.10f, 0.42f, 0.52f, 0.95f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.15f, 0.52f, 0.64f, 1.0f));
             if (ImGui::Button(uiRu("ИГРАЕТ... (НАЖМИТЕ ДЛЯ СТОПА)##PBtn",
-                                   "PLAYING... (CLICK TO STOP)##PBtn"), ImVec2(colW - 14.0f, 24.0f))) {
+                                   "PLAYING... (CLICK TO STOP)##PBtn"), ImVec2(colW - 14.0f, 32.0f))) {
               m_audio.stopCurrentVoiceCue();
             }
             ImGui::PopStyleColor(2);
@@ -2871,7 +3174,7 @@ void AppGL::drawVoiceCatalogPage(float areaH) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.07f, 0.14f, 0.22f, 0.85f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.13f, 0.34f, 0.46f, 0.98f));
             if (ImGui::Button(uiRu("ПРОСЛУШАТЬ РЕПЛИКУ##PBtn",
-                                   "PLAY VOICE CUE##PBtn"), ImVec2(colW - 14.0f, 24.0f))) {
+                                   "PLAY VOICE CUE##PBtn"), ImVec2(colW - 14.0f, 32.0f))) {
               if (!m_audio.isInitialized()) {
                 m_audio.ensureInitialized();
                 m_audio.setVolume(static_cast<float>(m_audioVolume) / 100.0f);
@@ -2893,10 +3196,6 @@ void AppGL::drawVoiceCatalogPage(float areaH) {
     ImGui::EndChild();
 
     // Нижняя кнопка возврата
-    ImGui::Dummy(ImVec2(0.0f, 6.0f));
-    if (drawBackRow(uiRu("Назад в тактический режим", "Back to tactical console"))) {
-      menuGoBack();
-    }
   }
   ImGui::EndChild();
 }
@@ -3379,13 +3678,28 @@ void AppGL::renderWorkshop3D(int width, int height, double time) {
     m_workshopExplode = cycle * 1.5f;
   }
 
-  glViewport(0, 0, width, height);
+  // Модель рендерится в rect центральной колонки (из прошлого кадра drawWorkshopPage),
+  // иначе она центрируется на весь экран и прячется под боковые панели.
+  const bool useCanvas = m_workshopCanvasW > 50.0f && m_workshopCanvasH > 50.0f;
+  int viewX = 0, viewY = 0, viewW = width, viewH = height;
+  if (useCanvas) {
+    viewW = std::max(1, static_cast<int>(m_workshopCanvasW));
+    viewH = std::max(1, static_cast<int>(m_workshopCanvasH));
+    viewX = std::clamp(static_cast<int>(m_workshopCanvasX), 0, std::max(0, width - viewW));
+    viewY = std::clamp(height - static_cast<int>(m_workshopCanvasY) - viewH, 0,
+                       std::max(0, height - viewH));
+  }
+  glViewport(viewX, viewY, viewW, viewH);
+  if (useCanvas) {
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(viewX, viewY, viewW, viewH);
+  }
   glEnable(GL_DEPTH_TEST);
   glDepthMask(GL_TRUE);
   glClearColor(0.024f, 0.028f, 0.038f, 1.0f);
   glClear(GL_DEPTH_BUFFER_BIT);
 
-  float aspect = static_cast<float>(width) / static_cast<float>(height);
+  float aspect = static_cast<float>(viewW) / static_cast<float>(viewH);
   glm::mat4 proj = glm::perspective(glm::radians(42.0f), aspect, 0.05f, 200.0f);
 
   float yawRad = glm::radians(m_workshopYaw);
@@ -3486,6 +3800,32 @@ void AppGL::renderWorkshop3D(int width, int height, double time) {
       glm::vec3 dims = m_workshopModel.dimensions();
       float maxDim = std::max({dims.x, dims.y, dims.z, 0.01f});
       float targetScale = 2.8f / maxDim;
+      if (useCanvas && viewH > 0) {
+        // Fit по проекции габаритов в камере: равномерный коэффицент по аспекту
+        // усыхал диагональные модели (Дротик), а дисковые всё равно клипил.
+        const float refDist = kWorkshopCatalog[m_workshopModelIdx].defaultDist > 0.0f
+                                  ? kWorkshopCatalog[m_workshopModelIdx].defaultDist
+                                  : m_workshopDist;
+        const glm::vec3 halfExt = dims * (0.5f * targetScale);
+        float minX = 1e9f, maxX = -1e9f, minY = 1e9f, maxY = -1e9f;
+        for (int c = 0; c < 8; ++c) {
+          const glm::vec3 corner((c & 1) ? halfExt.x : -halfExt.x,
+                                 (c & 2) ? halfExt.y : -halfExt.y,
+                                 (c & 4) ? halfExt.z : -halfExt.z);
+          const glm::vec4 vc = view * glm::vec4(corner, 1.0f);
+          minX = std::min(minX, vc.x);
+          maxX = std::max(maxX, vc.x);
+          minY = std::min(minY, vc.y);
+          maxY = std::max(maxY, vc.y);
+        }
+        const float tanV = std::tan(glm::radians(21.0f));
+        const float visW = 2.0f * refDist * tanV * aspect;
+        const float visH = 2.0f * refDist * tanV;
+        float fit = 1.0f;
+        if (maxX > minX) fit = std::min(fit, 0.86f * visW / (maxX - minX));
+        if (maxY > minY) fit = std::min(fit, 0.86f * visH / (maxY - minY));
+        targetScale *= std::clamp(fit, 0.5f, 1.0f);
+      }
 
       glm::mat4 modelMat = glm::translate(glm::mat4(1.0f), target);
       modelMat = glm::scale(modelMat, glm::vec3(targetScale));
@@ -3547,6 +3887,10 @@ void AppGL::renderWorkshop3D(int width, int height, double time) {
   }
 
   glDisable(GL_DEPTH_TEST);
+  if (useCanvas) {
+    glDisable(GL_SCISSOR_TEST);
+    glViewport(0, 0, width, height);
+  }
 }
 
 void AppGL::drawWorkshopPage(float colAreaH) {
@@ -3568,10 +3912,11 @@ void AppGL::drawWorkshopPage(float colAreaH) {
   // === 1. Левая колонка: Каталог моделей ===
   ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.015f, 0.025f, 0.038f, 0.92f));
   if (ImGui::BeginChild("##WorkshopCatalog", ImVec2(listW, colAreaH), true)) {
-    ImGui::TextColored(menuui::kAccent, "[ 06 // %s ]", uiRu("АНГАР МОДЕЛЕЙ", "MODEL HANGAR"));
-    ImGui::TextColored(menuui::kTextDim, "%s", uiRu("// Флот, колонии, станции и астероиды", "// Fleet, colonies, stations"));
-    ImGui::Separator();
-    ImGui::Spacing();
+    menuSection(m_headingFont, uiRu("АНГАР МОДЕЛЕЙ", "MODEL HANGAR"));
+    ImGui::TextColored(menuui::kTextDim, "%s",
+                       uiRu("Флот, колонии, станции и астероиды",
+                            "Fleet, colonies, stations and asteroids"));
+    ImGui::Dummy(ImVec2(0.0f, 4.0f));
 
     // Категории
     const char* catLabels[5] = {
@@ -3581,21 +3926,56 @@ void AppGL::drawWorkshopPage(float colAreaH) {
       uiRu("Станции", "Stations"),
       uiRu("Космос", "Space")
     };
-    for (int c = 0; c < 5; ++c) {
-      if (c > 0) ImGui::SameLine(0.0f, 4.0f);
-      bool active = (m_workshopCategory == c);
-      if (active) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.55f, 0.72f, 0.95f));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.03f, 0.08f, 0.12f, 1.00f));
-      } else {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.06f, 0.12f, 0.19f, 0.70f));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.66f, 0.76f, 0.90f));
+    // Тихие вкладки категорий: ширина по тексту, переход на вторую строку при нехватке места.
+    const float chipRowX = ImGui::GetCursorScreenPos().x;
+    const float chipRowRight = chipRowX + ImGui::GetContentRegionAvail().x;
+    float chipNextX = chipRowX;
+    bool chipFirstInRow = true;
+    auto drawCategoryChip = [&](const char* label, int catIdx) {
+      const ImVec2 ts = ImGui::CalcTextSize(label);
+      const float w = ts.x + 16.0f;
+      if (!chipFirstInRow && chipNextX + w > chipRowRight) {
+        chipFirstInRow = true;  // естественный перенос на следующую строку
+      } else if (!chipFirstInRow) {
+        ImGui::SameLine(0.0f, 4.0f);
       }
-      if (ImGui::Button(catLabels[c], ImVec2((listW - 32.0f) / 5.0f, 22.0f))) {
-        m_workshopCategory = c;
+      ImGui::PushID(catIdx);
+      const ImVec2 p = ImGui::GetCursorScreenPos();
+      const bool pressed = ImGui::InvisibleButton(label, ImVec2(w, 24.0f));
+      const bool hovered = ImGui::IsItemHovered();
+      const bool focused = ImGui::IsItemFocused();
+      const bool active = (m_workshopCategory == catIdx);
+      ImDrawList* cdl = ImGui::GetWindowDrawList();
+      if (active || hovered || focused) {
+        cdl->AddRectFilled(p, ImVec2(p.x + w, p.y + 24.0f), menuui::kRowHoverBg, 4.0f);
+      }
+      const ImU32 col = active ? menuui::kAccentText
+                               : ((hovered || focused) ? ImGui::GetColorU32(menuui::kText)
+                                                       : ImGui::GetColorU32(menuui::kTextDim));
+      cdl->AddText(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + (24.0f - ts.y) * 0.5f), col, label);
+      if (active) {
+        cdl->AddRectFilled(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + 22.0f),
+                           ImVec2(p.x + (w + ts.x) * 0.5f, p.y + 24.0f),
+                           menuui::kAccentU32, 1.0f);
+      } else if (hovered || focused) {
+        cdl->AddRectFilled(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + 23.0f),
+                           ImVec2(p.x + (w + ts.x) * 0.5f, p.y + 24.0f),
+                           menuui::alphaOf(menuui::kAccentU32, focused ? 160 : 90), 1.0f);
+      }
+      if (focused && !active) {
+        cdl->AddRect(ImVec2(p.x - 1.0f, p.y - 1.0f), ImVec2(p.x + w + 1.0f, p.y + 25.0f),
+                     menuui::alphaOf(menuui::kAccentU32, 160), 5.0f, 0, 1.0f);
+      }
+      ImGui::PopID();
+      chipNextX = p.x + w + 4.0f;
+      chipFirstInRow = false;
+      if (pressed) {
+        m_workshopCategory = catIdx;
         m_audio.playBlip();
       }
-      ImGui::PopStyleColor(2);
+    };
+    for (int c = 0; c < 5; ++c) {
+      drawCategoryChip(catLabels[c], c);
     }
 
     ImGui::Spacing();
@@ -3607,9 +3987,6 @@ void AppGL::drawWorkshopPage(float colAreaH) {
       m_workshopSearch[0] = '\0';
     }
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
     // Список моделей
     if (ImGui::BeginChild("##ModelListScroll", ImVec2(-1.0f, -1.0f), false)) {
@@ -3631,9 +4008,9 @@ void AppGL::drawWorkshopPage(float colAreaH) {
         ImGui::PushID(static_cast<int>(i));
 
         if (isSelected) {
-          ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.12f, 0.32f, 0.46f, 0.95f));
-          ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.15f, 0.38f, 0.52f, 0.98f));
-          ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.98f, 1.0f, 1.0f));
+          ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.08f, 0.22f, 0.32f, 0.85f));
+          ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.11f, 0.28f, 0.40f, 0.92f));
+          ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.94f, 0.97f, 0.99f, 1.0f));
         }
 
         std::string rowLabel = std::string(uiRu(entry.nameRu, entry.nameEn));
@@ -3642,6 +4019,10 @@ void AppGL::drawWorkshopPage(float colAreaH) {
             loadWorkshopModel(static_cast<int>(i));
             m_audio.playBlip();
           }
+        }
+        // Длинные названия в узкой колонке обрезаются Selectable — полное имя в тултипе.
+        if (ImGui::IsItemHovered()) {
+          ImGui::SetTooltip("%s", rowLabel.c_str());
         }
 
         if (isSelected) {
@@ -3667,6 +4048,15 @@ void AppGL::drawWorkshopPage(float colAreaH) {
                         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
     const auto& entry = kWorkshopCatalog[m_workshopModelIdx];
 
+    // Rect визора для renderWorkshop3D на следующем кадре: модель центрируется
+    // в колонке, а не на весь экран за панелями.
+    const ImVec2 canvasPosNow = ImGui::GetCursorScreenPos();
+    const ImVec2 canvasAvailNow = ImGui::GetContentRegionAvail();
+    m_workshopCanvasX = canvasPosNow.x;
+    m_workshopCanvasY = canvasPosNow.y;
+    m_workshopCanvasW = canvasAvailNow.x;
+    m_workshopCanvasH = canvasAvailNow.y;
+
     // Onscreen HUD DrawList
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 cp = ImGui::GetWindowPos();
@@ -3687,15 +4077,38 @@ void AppGL::drawWorkshopPage(float colAreaH) {
     // Горизонтальный тулбар фокуса подсистем корабля
     ImGui::SetCursorPos(ImVec2(10.0f, 42.0f));
     auto drawSubsystemBtn = [&](const char* label, WorkshopSubsystem sub, float btnW) {
-      bool active = (m_workshopSubsystem == sub);
-      if (active) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.55f, 0.72f, 0.95f));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.03f, 0.08f, 0.12f, 1.00f));
-      } else {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.06f, 0.12f, 0.19f, 0.75f));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.70f, 0.82f, 0.92f, 0.90f));
+      (void)btnW;  // ширина вкладки считается по тексту, чтобы подписи не клипились
+      const ImVec2 ts = ImGui::CalcTextSize(label);
+      const float w = std::max(52.0f, ts.x + 12.0f);
+      const ImVec2 p = ImGui::GetCursorScreenPos();
+      ImGui::PushID(label);
+      const bool pressed = ImGui::InvisibleButton(label, ImVec2(w, 24.0f));
+      const bool hovered = ImGui::IsItemHovered();
+      const bool focused = ImGui::IsItemFocused();
+      const bool active = (m_workshopSubsystem == sub);
+      ImDrawList* sdl = ImGui::GetWindowDrawList();
+      if (active || hovered || focused) {
+        sdl->AddRectFilled(p, ImVec2(p.x + w, p.y + 24.0f), menuui::kRowHoverBg, 4.0f);
       }
-      if (ImGui::Button(label, ImVec2(btnW, 22.0f))) {
+      const ImU32 col = active ? menuui::kAccentText
+                               : ((hovered || focused) ? ImGui::GetColorU32(menuui::kText)
+                                                       : ImGui::GetColorU32(menuui::kTextDim));
+      sdl->AddText(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + (24.0f - ts.y) * 0.5f), col, label);
+      if (active) {
+        sdl->AddRectFilled(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + 22.0f),
+                           ImVec2(p.x + (w + ts.x) * 0.5f, p.y + 24.0f),
+                           menuui::kAccentU32, 1.0f);
+      } else if (hovered || focused) {
+        sdl->AddRectFilled(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + 23.0f),
+                           ImVec2(p.x + (w + ts.x) * 0.5f, p.y + 24.0f),
+                           menuui::alphaOf(menuui::kAccentU32, focused ? 160 : 90), 1.0f);
+      }
+      if (focused && !active) {
+        sdl->AddRect(ImVec2(p.x - 1.0f, p.y - 1.0f), ImVec2(p.x + w + 1.0f, p.y + 25.0f),
+                     menuui::alphaOf(menuui::kAccentU32, 160), 5.0f, 0, 1.0f);
+      }
+      ImGui::PopID();
+      if (pressed) {
         m_workshopSubsystem = sub;
         float bDist = entry.defaultDist > 0.0f ? entry.defaultDist : 5.0f;
         if (sub == WorkshopSubsystem::Overall) {
@@ -3733,24 +4146,39 @@ void AppGL::drawWorkshopPage(float colAreaH) {
         m_workshopAutoRotate = false;
         m_audio.playBlip();
       }
-      ImGui::PopStyleColor(2);
     };
 
-    float subBtnW = std::clamp((canvasW - 46.0f) / 6.0f, 52.0f, 105.0f);
-    drawSubsystemBtn(uiRu("Все", "All"), WorkshopSubsystem::Overall, subBtnW);
-    ImGui::SameLine(0.0f, 4.0f);
-    drawSubsystemBtn(uiRu("Кабина", "Cockpit"), WorkshopSubsystem::Cockpit, subBtnW);
-    ImGui::SameLine(0.0f, 4.0f);
-    drawSubsystemBtn(uiRu("Реактор", "Reactor"), WorkshopSubsystem::Reactor, subBtnW);
-    ImGui::SameLine(0.0f, 4.0f);
-    drawSubsystemBtn(uiRu("Двигатели", "Engines"), WorkshopSubsystem::Propulsion, subBtnW);
-    ImGui::SameLine(0.0f, 4.0f);
-    drawSubsystemBtn(uiRu("Крылья", "Wings"), WorkshopSubsystem::WingsRadiators, subBtnW);
-    ImGui::SameLine(0.0f, 4.0f);
-    drawSubsystemBtn(uiRu("Шлюз", "Airlock"), WorkshopSubsystem::DockingPort, subBtnW);
-
-    ImGui::SetCursorPos(ImVec2(0.0f, 70.0f));
-    ImGui::InvisibleButton("##WorkshopCanvas", ImVec2(canvasW, std::max(40.0f, colAreaH - 110.0f)));
+    // Автоширина по подписи; на узком холсте ряд переносится на вторую
+    // строку, а канвас сдвигается вниз (раньше «Двигатели» обрезались краем).
+    struct SubsystemBtnSpec {
+      const char* label;
+      WorkshopSubsystem sub;
+    };
+    const SubsystemBtnSpec subBtns[6] = {
+        {uiRu("Все", "All"), WorkshopSubsystem::Overall},
+        {uiRu("Кабина", "Cockpit"), WorkshopSubsystem::Cockpit},
+        {uiRu("Реактор", "Reactor"), WorkshopSubsystem::Reactor},
+        {uiRu("Двигатели", "Engines"), WorkshopSubsystem::Propulsion},
+        {uiRu("Крылья", "Wings"), WorkshopSubsystem::WingsRadiators},
+        {uiRu("Шлюз", "Airlock"), WorkshopSubsystem::DockingPort}};
+    float subX = 10.0f;
+    float subY = 42.0f;
+    int subRows = 1;
+    for (const auto& btn : subBtns) {
+      const float bw = std::clamp(ImGui::CalcTextSize(btn.label).x + 16.0f, 52.0f, 105.0f);
+      if (subX + bw > canvasW - 6.0f && subX > 10.0f) {
+        subX = 10.0f;
+        subY += 26.0f;
+        ++subRows;
+      }
+      ImGui::SetCursorPos(ImVec2(subX, subY));
+      drawSubsystemBtn(btn.label, btn.sub, bw);
+      subX += bw + 4.0f;
+    }
+    const float canvasTopY = (subRows > 1) ? 96.0f : 70.0f;
+    ImGui::SetCursorPos(ImVec2(0.0f, canvasTopY));
+    ImGui::InvisibleButton(
+        "##WorkshopCanvas", ImVec2(canvasW, std::max(40.0f, colAreaH - 40.0f - canvasTopY)));
     if (ImGui::IsItemActive()) {
       if (ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
         m_workshopYaw += io.MouseDelta.x * 0.5f;
@@ -3772,7 +4200,7 @@ void AppGL::drawWorkshopPage(float colAreaH) {
 
     // Нижняя панель быстрых действий визора
     ImGui::SetCursorPos(ImVec2(10.0f, colAreaH - 34.0f));
-    if (ImGui::Button(uiRu("Сброс", "Reset"), ImVec2(75.0f, 24.0f))) {
+    if (ImGui::Button(uiRu("Камера", "Camera"), ImVec2(95.0f, 24.0f))) {
       m_workshopYaw = 35.0f;
       m_workshopPitch = 18.0f;
       m_workshopPan = glm::vec2(0.0f, 0.0f);
@@ -3787,16 +4215,20 @@ void AppGL::drawWorkshopPage(float colAreaH) {
       m_audio.playBlip();
     }
     ImGui::SameLine(0.0f, 6.0f);
-    const char* autoRotText = m_workshopAutoRotate ? uiRu("■ Стоп", "■ Stop") : uiRu("▶ Вращение", "▶ Auto-Rot");
+    const char* autoRotText = m_workshopAutoRotate ? uiRu("■ Стоп", "■ Stop") : uiRu("▶ Вращение", "▶ Rotate");
     if (ImGui::Button(autoRotText, ImVec2(95.0f, 24.0f))) {
       m_workshopAutoRotate = !m_workshopAutoRotate;
       if (m_workshopAutoRotate) m_workshopLerpActive = false;
       m_audio.playBlip();
     }
-    ImGui::SameLine(0.0f, 8.0f);
-    ImGui::TextColored(menuui::kTextDim, "%s",
-                       uiRu("ЛКМ: Вращение | ПКМ: Панорама | Колесо: Зум",
-                            "LMB: Orbit | RMB: Pan | Wheel: Zoom"));
+    // Подсказка жестов — только если влезает рядом с кнопками (на узком
+    // холсте текст уезжал за край канваса).
+    if (canvasW >= 560.0f) {
+      ImGui::SameLine(0.0f, 8.0f);
+      ImGui::TextColored(menuui::kTextDim, "%s",
+                         uiRu("Вращение · Панорама · Зум",
+                              "Orbit · Pan · Zoom"));
+    }
   }
   ImGui::EndChild();
 
@@ -3806,25 +4238,41 @@ void AppGL::drawWorkshopPage(float colAreaH) {
   if (ImGui::BeginChild("##WorkshopInspector", ImVec2(inspW, colAreaH), true)) {
     const auto& entry = kWorkshopCatalog[m_workshopModelIdx];
 
-    menuSection(m_headingFont, uiRu("СПЕЦИФИКАЦИЯ", "SPECIFICATION"));
-    ImGui::TextColored(menuui::kTextDim, "ID: %s // CAT #%d", entry.id, entry.category);
-    ImGui::Separator();
-    ImGui::Spacing();
+    if (m_headingFont) ImGui::PushFont(m_headingFont);
+    ImGui::PushTextWrapPos(inspW - 24.0f);
+    ImGui::TextColored(menuui::kText, "%s", uiRu(entry.nameRu, entry.nameEn));
+    ImGui::PopTextWrapPos();
+    if (m_headingFont) ImGui::PopFont();
+    {
+      static const char* catRu[4] = {"Флот", "Колонии", "Станции", "Небесные тела"};
+      static const char* catEn[4] = {"Fleet", "Colonies", "Stations", "Celestial"};
+      const int catIdx = std::clamp(entry.category, 0, 3);
+      ImGui::TextColored(menuui::kTextMute, "%s: %s · %s",
+                         uiRu("Категория", "Category"), uiRu(catRu[catIdx], catEn[catIdx]),
+                         entry.id);
+    }
+    ImGui::Dummy(ImVec2(0.0f, 4.0f));
+    ImGui::Dummy(ImVec2(0.0f, 6.0f));
 
-    // 1. Геометрия
-    menuSection(m_headingFont, uiRu("ГЕОМЕТРИЯ МЕША", "MESH GEOMETRY"));
+    // 1. Геометрия — сразу под заголовком спецификации (без пустого родителя).
+    menuSection(m_headingFont, uiRu("СПЕЦИФИКАЦИЯ", "SPECIFICATION"));
     ImGui::Text("%s: %u ▲", uiRu("Полигоны", "Triangles"), m_workshopModel.triangleCount());
     ImGui::Text("%s: %u ●", uiRu("Вершины", "Vertices"), m_workshopModel.vertexCount());
     glm::vec3 dims = m_workshopModel.dimensions();
     ImGui::Text("%s: %.2f x %.2f x %.2f м", uiRu("Габариты", "Bounds"), dims.x, dims.y, dims.z);
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
-    // 2. Инженерная телеметрия подсистемы
-    menuSection(m_headingFont, uiRu("ТЕЛЕМЕТРИЯ ПОДСИСТЕМЫ", "SUBSYSTEM TELEMETRY"));
-    if (m_workshopSubsystem == WorkshopSubsystem::Overall) {
+    // 2. Инженерная телеметрия подсистемы: только у кораблей флота; у колоний,
+    // станций и астероидов одни и те же цифры тяги/Казимира были бы ложью.
+    const bool fleetShip =
+        (entry.category == 0 && std::strcmp(entry.id, "bridge_interior") != 0);
+    menuSection(m_headingFont,
+                fleetShip ? uiRu("Типовая телеметрия класса", "Typical class telemetry")
+                          : uiRu("Телеметрия", "Telemetry"));
+    if (!fleetShip) {
+      ImGui::TextWrapped("%s", uiRu("Для этой модели доступен только общий контур.",
+                                    "Only the overall contour is available for this model."));
+    } else if (m_workshopSubsystem == WorkshopSubsystem::Overall) {
       ImGui::TextColored(ImVec4(0.2f, 0.85f, 0.45f, 1.0f), "● %s", uiRu("Общий контур судна активен", "Vessel main contour active"));
       ImGui::Text("%s: %s", uiRu("Назначение", "Class"), uiRu("Экспедиционный FTL-комплекс", "Expedition FTL Vessel"));
       ImGui::Text("%s: %s", uiRu("Корпус", "Hull"), uiRu("Титаново-углеродный композит", "Titanium-Carbon Composite"));
@@ -3860,42 +4308,32 @@ void AppGL::drawWorkshopPage(float colAreaH) {
       ImGui::Text("%s: %s", uiRu("Дальномер", "Ranging"), uiRu("Лидар 0.12 м/с", "LIDAR Guided 0.12 m/s"));
     }
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
     // 3. Текстуры PBR
     menuSection(m_headingFont, uiRu("PBR КАРТЫ (24-BIT BMP)", "PBR TEXTURE MAPS"));
-    auto drawTexPill = [&](const char* name, unsigned int tex, const char* info) {
+    auto drawTexPill = [&](const char* name, unsigned int tex) {
       bool ok = (tex != 0);
       ImVec4 col = ok ? ImVec4(0.2f, 0.85f, 0.45f, 1.0f) : ImVec4(0.6f, 0.65f, 0.7f, 0.6f);
       ImGui::TextColored(col, "%s %s:", ok ? "[OK]" : "[--]", name);
       ImGui::SameLine();
-      ImGui::TextColored(menuui::kTextDim, "%s", ok ? info : uiRu("Отсутствует", "None"));
+      ImGui::TextColored(menuui::kTextDim, "%s", ok ? "OK" : uiRu("Отсутствует", "None"));
     };
-    drawTexPill("Albedo", m_workshopModel.albedoTex(), "2048x2048 Diffuse");
-    drawTexPill("Normal", m_workshopModel.normalTex(), "Tangent GL Normal");
-    drawTexPill("Rough ", m_workshopModel.roughTex(), "Micro-surface");
-    drawTexPill("Metal ", m_workshopModel.metalTex(), "Conductive Mask");
-    drawTexPill("Emiss ", m_workshopModel.emissiveTex(), "Plasma / Luminescence");
+    drawTexPill("Albedo", m_workshopModel.albedoTex());
+    drawTexPill("Normal", m_workshopModel.normalTex());
+    drawTexPill("Rough", m_workshopModel.roughTex());
+    drawTexPill("Metal", m_workshopModel.metalTex());
+    drawTexPill("Emiss", m_workshopModel.emissiveTex());
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
     // 4. Режимы шейдера
     menuSection(m_headingFont, uiRu("РЕЖИМ ШЕЙДЕРА", "SHADING MODE"));
-    ImGui::RadioButton(uiRu("PBR Реализм", "PBR Realistic"), &m_workshopRenderMode, 0);
-    ImGui::SameLine();
-    ImGui::RadioButton(uiRu("Студийная глина", "Studio Clay"), &m_workshopRenderMode, 1);
-    ImGui::RadioButton(uiRu("Карта нормалей", "Normals RGB"), &m_workshopRenderMode, 2);
-    ImGui::SameLine();
-    ImGui::RadioButton(uiRu("Сетка", "Wireframe"), &m_workshopRenderMode, 3);
+    ImGui::RadioButton(uiRu("Реалистичные цвета", "Realistic colors"), &m_workshopRenderMode, 0);
+    ImGui::RadioButton(uiRu("Серый макет без цветов", "Grey clay, no colors"), &m_workshopRenderMode, 1);
+    ImGui::RadioButton(uiRu("Только рельеф (технический вид)", "Normals only (technical view)"),
+                       &m_workshopRenderMode, 2);
+    ImGui::RadioButton(uiRu("Только каркас", "Wireframe only"), &m_workshopRenderMode, 3);
     ImGui::Checkbox(uiRu("Каркас поверх (Wire Overlay)", "Wireframe Overlay"), &m_workshopWireframe);
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
     // 5. Ливрея флота и свечение
     menuSection(m_headingFont, uiRu("ЛИВРЕЯ ФЛОТА И СВЕЧЕНИЕ", "FLEET LIVERY & GLOW"));
@@ -3910,19 +4348,13 @@ void AppGL::drawWorkshopPage(float colAreaH) {
     ImGui::Combo("##WorkshopLivery", &m_workshopLivery, liveryNames, 5);
     ImGui::SliderFloat(uiRu("Свечение", "Plasma Glow"), &m_workshopEmissiveScale, 0.2f, 3.0f, "%.1fx");
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
     // 6. Освещение и вращение
     menuSection(m_headingFont, uiRu("СТУДИЙНЫЙ СВЕТ И ПЬЕДЕСТАЛ", "STUDIO LIGHT & TURNTABLE"));
     ImGui::SliderFloat(uiRu("Азимут света", "Light Azimuth"), &m_workshopLightAngle, 0.0f, 360.0f, "%.0f°");
     ImGui::SliderFloat(uiRu("Яркость света", "Light Intensity"), &m_workshopLightIntensity, 0.5f, 3.0f, "%.1fx");
-    ImGui::SliderFloat(uiRu("Скорость вращ.", "Rotation Speed"), &m_workshopRotateSpeed, 0.0f, 60.0f, "%.0f°/s");
+    ImGui::SliderFloat(uiRu("Скорость вращения", "Rotation Speed"), &m_workshopRotateSpeed, 0.0f, 60.0f, "%.0f°/s");
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
     // 7. Фон и разнесённый вид
     menuSection(m_headingFont, uiRu("ФОН И РАЗНЕСЁННЫЙ ВИД", "BACKDROP & EXPLODED VIEW"));
@@ -3931,17 +4363,16 @@ void AppGL::drawWorkshopPage(float colAreaH) {
       m_workshopBackdropMode = 0;
       m_audio.playBlip();
     }
-    ImGui::SameLine();
     if (ImGui::RadioButton(uiRu("Затемнение 85%", "Dimmed 85%"), m_workshopBackdropMode == 1)) {
       m_workshopBackdropMode = 1;
       m_audio.playBlip();
     }
-    ImGui::SameLine();
     if (ImGui::RadioButton(uiRu("Космос", "Open Space"), m_workshopBackdropMode == 2)) {
       m_workshopBackdropMode = 2;
       m_audio.playBlip();
     }
 
+    ImGui::SetNextItemWidth(std::max(80.0f, inspW - 120.0f));
     ImGui::SliderFloat(uiRu("Разнесение", "Explode Dist"), &m_workshopExplode, 0.0f, 2.0f, "%.2fx");
     ImGui::SameLine();
     const char* animText = m_workshopExplodeAnim ? uiRu("■ Стоп", "■ Stop") : uiRu("▶ Анимация", "▶ Anim");
@@ -3950,21 +4381,12 @@ void AppGL::drawWorkshopPage(float colAreaH) {
       m_audio.playBlip();
     }
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
     // 8. Описание и лор
     menuSection(m_headingFont, uiRu("ОПИСАНИЕ И НАЗНАЧЕНИЕ", "MISSION ROLE & LORE"));
     ImGui::TextWrapped("%s", uiRu(entry.descRu, entry.descEn));
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
-    if (ImGui::Button(uiRu("<< В ГЛАВНОЕ МЕНЮ", "<< BACK TO MAIN MENU"), ImVec2(-1.0f, 26.0f))) {
-      menuGoBack();
-    }
   }
   ImGui::EndChild();
   ImGui::PopStyleColor(1);
@@ -3979,7 +4401,9 @@ void AppGL::drawPatchNotesModal() {
     return;
   }
   ImGuiIO& io = ImGui::GetIO();
-  ImGui::SetNextWindowSize(ImVec2(760.0f, 540.0f), ImGuiCond_Appearing);
+  ImGui::SetNextWindowSize(ImVec2(std::min(760.0f, io.DisplaySize.x * 0.92f),
+                                   std::min(540.0f, io.DisplaySize.y * 0.92f)),
+                           ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
                           ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   const std::string modalTitle =
@@ -3992,53 +4416,55 @@ void AppGL::drawPatchNotesModal() {
                        "ASTRO-VOYAGER — %s v%s",
                        uiRu("ВЕРСИЯ", "VERSION"), kVersion);
     ImGui::TextColored(ImVec4(0.6f, 0.6f, 0.6f, 1.0f),
-                       "%s", uiRu("Научные исследования планет, спектрометрия, интерстеллар-Zettelkasten и сюжетные финалы",
-                                  "Planetary science exploration, spectrometry, interstellar Zettelkasten & story finales"));
+                       "%s", uiRu("Чёрные дыры Керра, колонии, ремастеры кораблей и события глубокого космоса",
+                                  "Kerr black holes, colonies, ship remasters and deep space events"));
     ImGui::Separator();
     ImGui::Spacing();
 
     if (ImGui::BeginTabBar("##PatchNotesTabs")) {
-      if (ImGui::BeginTabItem(uiRu("Что нового (v4.8.0)", "What's New (v4.8.0)"))) {
+      if (ImGui::BeginTabItem(uiRu("Что нового (v5.1.17)", "What's New (v5.1.17)"))) {
         ImGui::Spacing();
         ImGui::TextColored(ImVec4(0.35f, 0.90f, 1.0f, 1.0f),
-                           "%s", uiRu("1. Научные высадки и спектрометрия минералов (Landing & Science)",
-                                      "1. Planetary Landing & Science Spectrometry"));
-        ImGui::BulletText("%s", uiRu("Высадка на поверхность небесных тел (Earth, Mars, Moon, Europa, Titan, Exoplanets).",
-                                     "Surface landing on celestial bodies (Earth, Mars, Moon, Europa, Titan, Exoplanets)."));
-        ImGui::BulletText("%s", uiRu("Рентгенофлуоресцентная (XRF) спектрометрия, нейтронно-гамма анализ и механический пробоотборник грунта.",
-                                     "X-ray fluorescence (XRF) spectrometry, neutron-gamma ray analysis and surface core drill sampling."));
+                           "%s", uiRu("1. Вращающиеся чёрные дыры Керра и события глубокого космоса",
+                                      "1. Kerr Rotating Black Holes & Deep Space Events"));
+        ImGui::BulletText("%s", uiRu("Параметр спина, эргосфера, тень Бардина и увлечение систем отсчёта Лензе–Тирринга.",
+                                     "Spin parameter, ergosphere, Bardeen shadow and Lense–Thirring frame dragging."));
+        ImGui::BulletText("%s", uiRu("Случайные встречи: сигналы SOS, блуждающие астероиды и зонды-реликты с радар-сканером.",
+                                     "Emergent encounters: SOS signals, rogue asteroids and relic probes with a radar scanner."));
 
         ImGui::Spacing();
         ImGui::TextColored(ImVec4(0.35f, 0.90f, 1.0f, 1.0f),
-                           "%s", uiRu("2. Бортовая база знаний Zettelkasten (Межзвёздный гиперграф)",
-                                      "2. Onboard Zettelkasten Knowledge Base (Interstellar Hypergraph)"));
-        ImGui::BulletText("%s", uiRu("Атомарные карточки знаний с двунаправленными ссылками и отслеживанием цитирований.",
-                                     "Atomic knowledge cards with bidirectional cross-linking and citation tracking."));
-        ImGui::BulletText("%s", uiRu("Миниигра ментального синаптического резонанса для синтеза новых научных концепций.",
-                                     "Synaptic resonance minigame to synthesize novel interdisciplinary astrophysics insights."));
+                           "%s", uiRu("2. Кинематографичное главное меню",
+                                      "2. Cinematic Main Menu"));
+        ImGui::BulletText("%s", uiRu("Пять сцен отлёта от каждого фона меню и живой аккреционный диск при наведении на пункты.",
+                                     "Five exit departure sequences, one per menu background, and a live accretion disk on hover."));
+        ImGui::BulletText("%s", uiRu("Быстрые настройки громкости, чувствительности мыши и качества графики — на первом экране настроек.",
+                                     "Quick volume, mouse sensitivity and graphics-quality controls on the first settings screen."));
 
         ImGui::Spacing();
         ImGui::TextColored(ImVec4(0.35f, 0.90f, 1.0f, 1.0f),
-                           "%s", uiRu("3. Калибровка орбитального масштаба (Orbital Scale LOD)",
-                                      "3. Orbital Scale LOD & Station Proportions"));
-        ImGui::BulletText("%s", uiRu("Плавный дистанционный LOD масштаба станций: естественные реалистичные пропорции к Земле и Луне на орбите.",
-                                     "Smooth distance-based station LOD scaling: natural, realistic scale proportions relative to Earth and Moon."));
+                           "%s", uiRu("3. Колонии: районы, посадка и энергосеть",
+                                      "3. Colonies: Districts, Landing & Power Grid"));
+        ImGui::BulletText("%s", uiRu("Девять функциональных районов поселения с дорогами к хабам и столичным центром.",
+                                     "Nine functional settlement districts with hub roads and a capital civic anchor."));
+        ImGui::BulletText("%s", uiRu("Здания стоят на локальной нормали поверхности; электросеть видна только вблизи.",
+                                     "Buildings sit on the local surface normal; the power grid appears only up close."));
 
         ImGui::Spacing();
         ImGui::TextColored(ImVec4(0.35f, 0.90f, 1.0f, 1.0f),
-                           "%s", uiRu("4. Приоритет сюжетной прогрессии и FUI-интерфейс",
-                                      "4. Narrative Progression Priority & Sci-Fi FUI"));
-        ImGui::BulletText("%s", uiRu("Инженерная карточка текущей директивы экспедиции в главном меню с кнопкой мгновенного варп-прыжка.",
-                                     "Expedition directive card in the main menu with one-click direct warp jump to mission objective."));
-        ImGui::BulletText("%s", uiRu("Высококонтрастные Sci-Fi FUI стили: технические угловые скобы, контрастные рамки и звёздочки [★] у целей.",
-                                     "High-contrast Sci-Fi FUI design: technical corner brackets, crisp aerospace borders, and [★] objective markers."));
+                           "%s", uiRu("4. Ремастеры кораблей",
+                                      "4. Ship Remasters"));
+        ImGui::BulletText("%s", uiRu("Interstellar Ark: закрытый герметичный барабан, бронированный командный модуль, полые сопла.",
+                                     "Interstellar Ark: closed pressure drum, armored command module, hollow engine bells."));
+        ImGui::BulletText("%s", uiRu("Ring Ship: усиленные кольца варпа, бронированные обтекатели и ребристая корма.",
+                                     "Ring Ship: reinforced warp rings, armored fairings and a ribbed stern cluster."));
 
         ImGui::Spacing();
         ImGui::TextColored(ImVec4(0.35f, 0.90f, 1.0f, 1.0f),
-                           "%s", uiRu("5. Семь путей финала человечества (Adventure Finale)",
-                                      "5. Seven Endings for Humanity (Adventure Finale)"));
-        ImGui::BulletText("%s", uiRu("Колония на M13, Дальний горизонт, Возрождение Солнца, Временная петля Sgr A*, Орбитальный Ковчег, Гиперпрорыв Егорки-6 и Пятый Межвселенский Альянс Арсения.",
-                                     "New Home Colony, Far Horizon, Solar Rebirth, Sgr A* Time Loop, Ark Citadel, Egorka-6 Hyper-Breakthrough, and Arseny's Fifth Universe Alliance."));
+                           "%s", uiRu("5. Оптимизация ассетов",
+                                      "5. Asset Optimization"));
+        ImGui::BulletText("%s", uiRu("Пакет моделей сжат с 3,47 ГБ до ~228 МБ без потери качества; загрузчик моделей усилен валидацией.",
+                                     "Model pack shrunk from 3.47 GB to ~228 MB without quality loss; model loader validation hardened."));
         ImGui::EndTabItem();
       }
 
@@ -4087,8 +4513,9 @@ void AppGL::drawPatchNotesModal() {
         ImGui::BulletText("v4.8.0: Science & Zettelkasten Release (%s)",
                           uiRu("Научные высадки, XRF-спектрометрия, граф Zettelkasten, 7 финалов",
                                "Planetary landings, XRF spectrometry, Zettelkasten graph, 7 endings"));
-        ImGui::BulletText("v5.0.0: Release 1.0 (%s)",
-                          uiRu("Финальный коммерческий AAA-релиз", "Full commercial AAA release"));
+        ImGui::BulletText("v5.1 - v5.3: Release polish (%s)",
+                          uiRu("Керр, районы колоний, ремастеры кораблей; подготовка первого релиза на игровые площадки",
+                               "Kerr, colony districts, ship remasters; first store release in preparation"));
         ImGui::EndTabItem();
       }
       ImGui::EndTabBar();

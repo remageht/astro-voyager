@@ -125,7 +125,11 @@ void IntroCinematicDirector::evaluateSpline(float t) {
 
   m_camPos = hermite(k1.pos, k2.pos, posM1, posM2, u);
   m_camTarget = hermite(k1.target, k2.target, targetM1, targetM2, u);
-  m_camUp = glm::normalize(hermite(k1.up, k2.up, upM1, upM2, u));
+  // Нулевой вектор up (противоположные up у соседних ключей) нормализуется
+  // в NaN и отравляет всю камеру — деградируем к мировому Y.
+  const glm::vec3 upInterp = hermite(k1.up, k2.up, upM1, upM2, u);
+  const float upLen = glm::length(upInterp);
+  m_camUp = (upLen > 1e-6f) ? upInterp / upLen : glm::vec3(0.0f, 1.0f, 0.0f);
   m_camFov = hermite(k1.fov, k2.fov,
                      (k2.fov - k0.fov) * (segDuration / span02) * tension,
                      (k3.fov - k1.fov) * (segDuration / span13) * tension, u);
@@ -145,6 +149,9 @@ void IntroCinematicDirector::update(float dt) {
       m_active = false;
       return;
     }
+    // Во время fade таймер не двигаем: иначе на порогах фаз ещё срабатывают
+    // звуковые триггеры уже после нажатия skip.
+    return;
   }
 
   m_timer += dt;
@@ -324,6 +331,9 @@ void IntroCinematicDirector::drawHUD(float screenW, float screenH,
 #ifndef ASTRO_NO_IMGUI
   if (!m_active || m_phase == IntroPhase::Finished) return;
 
+  // Клик тоже пропускает интро — иначе звук триггеров доигрывает после скипа.
+  if (ImGui::IsMouseClicked(0)) skip();
+
   ImDrawList* dl = ImGui::GetForegroundDrawList();
   ImFont* fTitle = titleFont ? titleFont : ImGui::GetFont();
   ImFont* fBody = bodyFont ? bodyFont : ImGui::GetFont();
@@ -479,7 +489,7 @@ void IntroCinematicDirector::drawHUD(float screenW, float screenH,
   }
 
   // 6. Discreet Skip Hint in top right letterbox
-  const char* skipHint = "[ ПРОБЕЛ / ESC : ПРОПУСК ]";
+  const char* skipHint = "[ ПРОБЕЛ / ESC / КЛИК : ПРОПУСК ]";
   const float skipSz = std::max(13.0f, bodySz * 0.85f);
   const ImVec2 skSz = fBody->CalcTextSizeA(skipSz, 10000.0f, 0.0f, skipHint);
   dl->AddText(fBody, skipSz, ImVec2(screenW - skSz.x - 24.0f, (barH - skSz.y) * 0.5f),
