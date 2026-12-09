@@ -304,6 +304,7 @@ int AppGL::run() {
       }
     }
     m_loadingScreen.update(deltaTime);
+    if (!m_loadingScreen.isActive()) m_loadingGateFrames = 0;
     if (m_inMenu && m_loadingScreen.justFinished()) {
       m_loadingScreen.clearFinishedFlag();
       m_audio.playRadioBeep();
@@ -779,6 +780,28 @@ int AppGL::run() {
         }
       }
       warpdrive::setSpaceEventVisuals(visEvents);
+    }
+
+    // Гейт экрана загрузки: первые кадры фазы перехода показываем ТОЛЬКО
+    // экран загрузки, без рендера сцены. Иначе тяжёлый первый кадр сцены
+    // (ленивые загрузки моделей/текстур/шейдеров, 5–10 с) выполняется до
+    // первого показа экрана загрузки — на экране застывает статичный
+    // последний кадр анимации, и непонятно, ждать или нет.
+    if (m_loadingScreen.isActive() && m_loadingScreen.phase() != LoadingPhase::ColdBoot &&
+        !m_entryVideoSeq.isActive() && m_loadingGateFrames < 3) {
+      ++m_loadingGateFrames;
+      glViewport(0, 0, fbWidth, fbHeight);
+      glClearColor(0.008f, 0.016f, 0.024f, 1.0f);
+      glClear(GL_COLOR_BUFFER_BIT);
+      ImGui_ImplOpenGL3_NewFrame();
+      ImGui_ImplGlfw_NewFrame();
+      ImGui::NewFrame();
+      m_loadingScreen.draw(static_cast<float>(fbWidth), static_cast<float>(fbHeight));
+      ImGui::Render();
+      ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+      m_window->swapBuffers();
+      m_window->pollEvents();
+      continue;
     }
 
     // Render active scene

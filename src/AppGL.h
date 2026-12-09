@@ -783,6 +783,7 @@ class AppGL {
   bool m_prevWPressed = false;
   bool m_prevXPressed = false;
   bool m_prevJumpPressed = false;  // Enter: прыжок к цели экспедиции (updateWarp)
+  int m_loadingGateFrames = 0;     // кадры-гейт экрана загрузки до тяжёлого первого рендера сцены
   bool m_prevLBracketPressed = false;
   bool m_prevRBracketPressed = false;
   float m_warpShakePhase = 0.0f;
