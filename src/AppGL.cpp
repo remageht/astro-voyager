@@ -2666,7 +2666,9 @@ void AppGL::drawCodex() {
   const ImVec2 disp = ImGui::GetIO().DisplaySize;
   ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, disp.y * 0.5f), ImGuiCond_FirstUseEver,
                           ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImVec2(620.0f, 520.0f), ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize(ImVec2(std::min(720.0f, disp.x * 0.92f),
+                                   std::min(560.0f, disp.y * 0.85f)),
+                           ImGuiCond_FirstUseEver);
   const bool pushed = modernPushFont();
 
   if (ImGui::Begin(uiRu("Кодекс космических открытий (K)###Codex",
@@ -2680,6 +2682,8 @@ void AppGL::drawCodex() {
                        "%s: %d RP  |  %s: %d / %d",
                        uiRu("ОЧКИ ИССЛЕДОВАНИЙ", "RESEARCH POINTS"), points,
                        uiRu("ОТКРЫТО ОБЪЕКТОВ", "DISCOVERIES"), scannedCount, totalCount);
+    ImGui::TextColored(ImVec4(0.62f, 0.70f, 0.77f, 1.0f), "%s",
+                       uiRu("Esc или K — закрыть", "Esc or K to close"));
     ImGui::Separator();
     ImGui::Spacing();
 
@@ -2688,16 +2692,25 @@ void AppGL::drawCodex() {
         "Килоновая", "Сверхновая", "Приливной разрыв", "Пульсар",
         "Магнетар", "Скопление", "Галактика", "Созвездие"
     };
+    // Параллельный EN-ряд для отображения: ключ совпадения остаётся RU
+    // (e.categoryRu), в английском UI заголовки больше не русские.
+    std::vector<std::string> categoriesEn = {
+        "Planetary system", "Black hole", "Quasar", "Nebula",
+        "Kilonova", "Supernova", "Tidal disruption", "Pulsar",
+        "Magnetar", "Cluster", "Galaxy", "Constellation"
+    };
 
     const auto& entries = m_codex.getEntries();
-    for (const auto& cat : categoriesRu) {
+    for (size_t catIdx = 0; catIdx < categoriesRu.size(); ++catIdx) {
+      const std::string& cat = categoriesRu[catIdx];
       bool hasCat = false;
       for (const auto& e : entries) {
         if (e.categoryRu == cat) { hasCat = true; break; }
       }
       if (!hasCat) continue;
 
-      if (ImGui::CollapsingHeader(cat.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
+      if (ImGui::CollapsingHeader(uiRu(cat.c_str(), categoriesEn[catIdx].c_str()),
+                                  ImGuiTreeNodeFlags_DefaultOpen)) {
         for (const auto& e : entries) {
           if (e.categoryRu != cat) continue;
 
@@ -3847,7 +3860,8 @@ void AppGL::drawStoryPanel() {
   const ImVec2 disp = ImGui::GetIO().DisplaySize;
   ImGui::SetNextWindowPos(ImVec2(disp.x - 20.0f, 64.0f), ImGuiCond_FirstUseEver,
                           ImVec2(1.0f, 0.0f));
-  ImGui::SetNextWindowSize(ImVec2(450.0f, disp.y * 0.65f), ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize(ImVec2(std::min(520.0f, disp.x * 0.92f), disp.y * 0.65f),
+                           ImGuiCond_FirstUseEver);
   const bool pushed = modernPushFont();
   if (ImGui::Begin(uiRu("Бортовой журнал (J)", "Story Journal (J)"), &m_storyOpen)) {
     int unlockedCount = m_story.unlockedCount();
@@ -3857,6 +3871,8 @@ void AppGL::drawStoryPanel() {
     ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.35f, 1.0f), "%s [%d / %d]",
                        uiRu("ХРОНИКА ЭКСПЕДИЦИИ", "EXPEDITION CHRONICLE"),
                        unlockedCount, totalCount);
+    ImGui::TextColored(ImVec4(0.62f, 0.70f, 0.77f, 1.0f), "%s",
+                       uiRu("Esc или J — закрыть", "Esc or J to close"));
     ImGui::Separator();
     ImGui::Spacing();
 
@@ -4656,6 +4672,12 @@ void AppGL::startNewAdventure() {
   saveMissionsFileNow();
   saveExpeditionFileNow();
   invalidateVideoSlide();
+  // Экран загрузки перехода раньше был мёртвым кодом (никто не вызывал):
+  // теперь он закрывает первую загрузку пролога/текстур вместо статичной картинки.
+  {
+    const Station* firstSt = findStation(getActiveObjectiveStationId());
+    m_loadingScreen.startNewGameWarp(firstSt ? firstSt->name : std::string());
+  }
 }
 
 void AppGL::saveAdventureSlotNow(bool quiet) {
@@ -4720,6 +4742,9 @@ unsigned int AppGL::uploadRgba(const unsigned char* px, int w, int h) {
 }
 
 void AppGL::invalidateVideoSlide() {
+  // Иначе audio.wav пропущенного/следующего слайда доигрывает до конца
+  // уже поверх меню или следующего слайда.
+  m_audio.stopFileVoices();
   if (m_videoTex != 0) {
     glDeleteTextures(1, &m_videoTex);
     m_videoTex = 0;
@@ -4769,6 +4794,7 @@ void AppGL::openChapterSlide(int slideIdx) {
   m_slidesIdx = 0;
   m_slidesOpen = true;
   m_slideAnimIdx = -1;
+  invalidateVideoSlide();
 }
 
 void AppGL::openEndingSlide(int choice) {
@@ -4817,6 +4843,7 @@ void AppGL::openEndingSlide(int choice) {
   m_slideAnimIdx = -1;
   m_slideShownAt = glfwGetTime();
   m_slideTextStart = glfwGetTime();
+  invalidateVideoSlide();
 }
 
 void AppGL::saveExpeditionFileNow() {
@@ -6017,6 +6044,16 @@ void AppGL::drawExpeditionMap() {
       // Interactive Action buttons for unlocked chapters
       if (unlocked) {
         ImGui::Spacing();
+        // Ряд кнопок в фиксированном окне: следующая кнопка при нехватке
+        // места уходит на новую строку вместо обрезки за краем окна.
+        auto sameLineOrWrap = [](const char* nextLabel) {
+          const float needW = ImGui::CalcTextSize(nextLabel).x + 28.0f;
+          if (ImGui::GetContentRegionAvail().x < needW) {
+            ImGui::NewLine();
+          } else {
+            ImGui::SameLine();
+          }
+        };
         // Replay story slide button
         if (c.slideIdx >= 0 || i == static_cast<int>(chapters.size()) - 1) {
           if (ImGui::Button(uiRu("▶ Пересмотреть сюжет", "▶ Replay Story Slide"))) {
@@ -6033,7 +6070,9 @@ void AppGL::drawExpeditionMap() {
               m_expeditionMapOpen = false;
             }
           }
-          ImGui::SameLine();
+          sameLineOrWrap(c.id == "fleet"
+                             ? uiRu("⚓ Стыковка: Crew Dragon", "⚓ Dock: Crew Dragon")
+                             : uiRu("✦ Варп к станции", "✦ Warp to Station"));
         }
 
         // For fleet interlude, offer direct auto-dock buttons to Dragon and Soyuz:
@@ -6042,12 +6081,12 @@ void AppGL::drawExpeditionMap() {
             dockToHistoricShip("dock-dragon");
             m_expeditionMapOpen = false;
           }
-          ImGui::SameLine();
+          sameLineOrWrap(uiRu("⚓ Стыковка: «Союз-МС»", "⚓ Dock: Soyuz-MS"));
           if (ImGui::Button(uiRu("⚓ Стыковка: «Союз-МС»", "⚓ Dock: Soyuz-MS"))) {
             dockToHistoricShip("dock-soyuz");
             m_expeditionMapOpen = false;
           }
-          ImGui::SameLine();
+          sameLineOrWrap(uiRu("★ Сделать активной", "★ Set Active"));
         } else {
           // Warp to chapter station
           std::string prim = c.station;
@@ -6058,7 +6097,7 @@ void AppGL::drawExpeditionMap() {
               teleportToStation(prim);
               m_expeditionMapOpen = false;
             }
-            ImGui::SameLine();
+            sameLineOrWrap(uiRu("★ Сделать активной", "★ Set Active"));
           }
         }
 
@@ -7111,9 +7150,9 @@ void AppGL::drawModernTransportBar() {
     ImGui::SetWindowFontScale(0.85f);
     ImGui::TextColored(
         ImVec4(0.68f, 0.76f, 0.88f, 1.00f), "%s",
-         uiRu("WASD: полет | Мышь: обзор | E: действие | Space: бурение | J: прыжок | "
+         uiRu("WASD: полет | Мышь: обзор | E: действие | Space: бурение | X: варп | Enter: прыжок | J: журнал | "
               "P: пауза | -/=: темп | /: поиск | F1: помощь | H: скрыть | F8: фото | ESC: меню",
-              "WASD: fly | Mouse: look | E: action | Space: drill | J: jump | "
+              "WASD: fly | Mouse: look | E: action | Space: drill | X: warp | Enter: jump | J: journal | "
               "P: pause | -/=: pace | /: search | F1: help | H: hide | F8: photo | ESC: menu"));
     ImGui::SetWindowFontScale(1.0f);
   }
@@ -9683,32 +9722,50 @@ void AppGL::checkAchievements() {
 }
 
 void AppGL::drawHelpContent() {
-  ImGui::BulletText("WASD move, Space / Shift up / down");
-  ImGui::BulletText("V camera view: cockpit / behind / overview");  // v3.3.0
-  ImGui::BulletText("Drag mouse to look around");
-  ImGui::BulletText("/ focus station search");
-  ImGui::BulletText("F5 export journey, F6 import journey");
-  ImGui::BulletText("J story journal (bilingual)");  // v3.5.0
-  ImGui::BulletText("N expedition map");             // v3.5.0
-  ImGui::BulletText("P pause / resume time");
-  ImGui::BulletText("X warp drive on / off");
-  ImGui::BulletText("- / = time pace down / up");
-  ImGui::BulletText("Double-click an object to fly to it");
-  ImGui::BulletText("Del delete selected rock");
-  ImGui::BulletText("H hide / show UI");
-  ImGui::BulletText("F8 photo mode (exposure + Save PNG)");
-  ImGui::BulletText("O auto-orbit around station (WASD exits)");
-  ImGui::BulletText("R orbital cruise / parking orbit around planets and stars");
-  ImGui::BulletText("F1 toggle this help");
-  ImGui::BulletText("ESC back to menu");
+  auto head = [&](const char* ru, const char* en) {
+    ImGui::Spacing();
+    ImGui::TextColored(ImVec4(0.435f, 0.827f, 0.910f, 1.0f), "%s", uiRu(ru, en));
+  };
+  auto bullet = [&](const char* ru, const char* en) {
+    ImGui::Bullet();
+    ImGui::SameLine();
+    ImGui::TextWrapped("%s", uiRu(ru, en));
+  };
+
+  head("ПОЛЁТ", "FLIGHT");
+  bullet("WASD — движение, Space / Shift — вверх / вниз", "WASD move, Space / Shift up / down");
+  bullet("Мышь (перетаскиванием) — обзор", "Drag mouse to look around");
+  bullet("X — варп-двигатель вкл / выкл", "X warp drive on / off");
+  bullet("Enter — прыжок к цели экспедиции (в варп-круизе); [ / ] — фактор варпа, Tab — терминал с выбором пункта назначения",
+         "Enter — jump to the expedition objective (in warp cruise); [ / ] warp factor, Tab terminal destination picker");
+  bullet("R — орбитальный крейсер у планет и звёзд", "R orbital cruise around planets and stars");
+  bullet("O — авто-орбита вокруг станции (WASD выходит)", "O auto-orbit around station (WASD exits)");
+  bullet("/ — поиск станции", "/ focus station search");
+  bullet("Двойной клик по объекту — полететь к нему", "Double-click an object to fly to it");
+
+  head("КАМЕРА И ИНТЕРФЕЙС", "CAMERA & INTERFACE");
+  bullet("V — камера: кабина / сзади / обзор", "V camera view: cockpit / behind / overview");
+  bullet("H — скрыть / показать интерфейс", "H hide / show UI");
+  bullet("F8 — фоторежим (экспозиция + сохранение PNG)", "F8 photo mode (exposure + Save PNG)");
+  bullet("J — бортовой журнал", "J story journal");
+  bullet("N — карта экспедиции", "N expedition map");
+  bullet("F1 — эта справка", "F1 toggle this help");
+
+  head("СИСТЕМА", "SYSTEM");
+  bullet("P — пауза / ход времени", "P pause / resume time");
+  bullet("- / = — темп времени вниз / вверх", "- / = time pace down / up");
+  bullet("Del — удалить выбранный камень", "Del delete selected rock");
+  bullet("F5 / F6 — экспорт / импорт путешествия", "F5 export journey, F6 import journey");
+  bullet("ESC — назад в меню", "ESC back to menu");
 }
 
 void AppGL::drawHelpOverlay() {
-  ImGui::SetNextWindowSize(ImVec2(360.0f, 0.0f), ImGuiCond_FirstUseEver);
-  ImGui::Begin("Help (F1 to close)");
+  ImGui::SetNextWindowSize(ImVec2(440.0f, 0.0f), ImGuiCond_FirstUseEver);
+  ImGui::Begin(uiRu("Справка (F1 — закрыть)", "Help (F1 to close)"));
   drawHelpContent();
-  ImGui::TextColored(ImVec4(0.6f, 0.6f, 0.6f, 1.0f), "Press F1 or Close to hide");
-  if (ImGui::Button("Close", ImVec2(-1.0f, 0.0f))) {
+  ImGui::TextColored(ImVec4(0.62f, 0.70f, 0.77f, 1.0f), "%s",
+                     uiRu("F1 или кнопка ниже — скрыть", "Press F1 or Close to hide"));
+  if (ImGui::Button(uiRu("Закрыть", "Close"), ImVec2(-1.0f, 0.0f))) {
     m_helpOverlay = false;
   }
   ImGui::End();
@@ -10632,6 +10689,34 @@ bool AppGL::updateWarp(float deltaTime) {
     }
     m_prevXPressed = xDown;
 
+    // Enter: прыжок к текущей цели экспедиции (или выбранной в терминале
+    // станции). Раньше прыжок был только кнопками в панелях, а подсказка
+    // HUD обещала J — но J открывает журнал: из Солнечной системы новички
+    // не могли вылететь, не найдя кнопку.
+    const bool enterDown = (glfwGetKey(win, GLFW_KEY_ENTER) == GLFW_PRESS) ||
+                           (glfwGetKey(win, GLFW_KEY_KP_ENTER) == GLFW_PRESS);
+    if (enterDown && !m_prevJumpPressed && m_warpOn && m_warpStatus == 1 && !m_jumpCine &&
+        m_slidesCurrent.empty()) {
+      const Station* curStation = m_sceneManager ? m_sceneManager->getCurrentStation() : nullptr;
+      std::string jumpTarget = getActiveObjectiveStationId();
+      if (jumpTarget.empty() || (curStation && curStation->id == jumpTarget)) {
+        const std::vector<Station>& cat = builtinCatalog();
+        const int sel = std::clamp(m_warpSel, 0, static_cast<int>(cat.size()) - 1);
+        jumpTarget = cat[static_cast<size_t>(sel)].id;
+        if (curStation && curStation->id == jumpTarget) {
+          for (size_t k = 1; k < cat.size(); ++k) {
+            const size_t idx = (static_cast<size_t>(sel) + k) % cat.size();
+            if (cat[idx].id != curStation->id) {
+              jumpTarget = cat[idx].id;
+              break;
+            }
+          }
+        }
+      }
+      if (!jumpTarget.empty()) startWarpJump(jumpTarget);
+    }
+    m_prevJumpPressed = enterDown;
+
     const bool lbDown = (glfwGetKey(win, GLFW_KEY_LEFT_BRACKET) == GLFW_PRESS);
     const bool rbDown = (glfwGetKey(win, GLFW_KEY_RIGHT_BRACKET) == GLFW_PRESS);
     if (m_warpOn && m_warpStatus != 3) {
@@ -11194,11 +11279,11 @@ void AppGL::drawWarpPanel() {
   }
   }
   if (!canJump) ImGui::BeginDisabled();
-  if (ImGui::Button("Engage Jump", ImVec2(-1.0f, 0.0f))) {
+  if (ImGui::Button(uiRu("Прыжок (Enter)", "Engage Jump"), ImVec2(-1.0f, 0.0f))) {
     startWarpJump(tgtId);
   }
   if (!canJump) ImGui::EndDisabled();
-  if (ImGui::Button("Disengage (X)", ImVec2(-1.0f, 0.0f))) {
+  if (ImGui::Button(uiRu("Выключить варп (X)", "Disengage (X)"), ImVec2(-1.0f, 0.0f))) {
     // === WarpJump === (агент J): посреди катсцены не гасим (досматриваем).
     if ((m_warpStatus == 1 || m_warpStatus == 4) && !m_jumpCine) disengageWarp();
   }

@@ -34,6 +34,7 @@
 #include <vector>
 
 #include <glm/glm.hpp>
+#include <stb_image.h>  // реализация — в Cubemap.cpp; нужна только для PNG-атласов
 
 namespace astro {
 
@@ -171,6 +172,20 @@ unsigned int makeTexture(const std::vector<unsigned char>& rgb, int w, int h) {
 }
 
 unsigned int loadTextureFile(const std::string& path) {
+  // PNG-версия атласа предпочтительнее BMP: попиксельный тот же образ
+  // (stb отдаёт строки сверху вниз, как loadBmp), а файл в разы меньше —
+  // это основной вес релизного пака (312 BMP = ~2,2 ГБ).
+  if (path.size() > 4 && path.compare(path.size() - 4, 4, ".bmp") == 0) {
+    const std::string pngPath =
+        resolveAssetPath(path.substr(0, path.size() - 4) + ".png");
+    int w = 0, h = 0, channels = 0;
+    unsigned char* px = stbi_load(pngPath.c_str(), &w, &h, &channels, 3);
+    if (px != nullptr && w > 0 && h > 0) {
+      std::vector<unsigned char> rgb(px, px + static_cast<size_t>(w) * h * 3);
+      stbi_image_free(px);
+      return makeTexture(rgb, w, h);
+    }
+  }
   const std::string resolved = resolveAssetPath(path);
   std::vector<unsigned char> rgb;
   int w = 0, h = 0;
