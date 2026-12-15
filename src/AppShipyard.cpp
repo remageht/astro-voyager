@@ -586,6 +586,8 @@ void AppGL::drawShipyard() {
 
   bool open = m_shipyardOpen;
   if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
+    // BulletText/текст в окнах 540px уезжал за край — единый wrap на всё окно.
+    ImGui::PushTextWrapPos(512.0f);
     ImGui::TextColored(ImVec4(0.40f, 0.85f, 1.0f, 1.0f), "%s: %d RP",
                        uiRu("Доступно RP", "Available RP"),
                        m_codex.getTotalResearchPoints());
@@ -687,9 +689,15 @@ void AppGL::drawShipyard() {
         changed |= ImGui::SliderFloat(uiRu("Скорость вращения колец", "Warp Ring Spin Rate"), &m_shipCustomization.ringSpinSpeed, 0.0f, 3.0f, "%.2fx");
         changed |= ImGui::SliderFloat(uiRu("Интенсивность ауры варпа", "Warp Field Glow Gain"), &m_shipCustomization.warpGlowIntensity, 0.2f, 3.0f, "%.2fx");
 
+        // Сейв — не каждый кадр драга: флаг грязности + запись по отпусканию.
+        static bool liveryDirty = false;
         if (changed) {
           warpdrive::setShipCustomization(m_shipCustomization);
+          liveryDirty = true;
+        }
+        if (liveryDirty && !ImGui::IsAnyItemActive()) {
           saveProfileNow(false);
+          liveryDirty = false;
         }
 
         ImGui::EndTabItem();
@@ -1230,6 +1238,7 @@ void AppGL::drawShipyard() {
 
       ImGui::EndTabBar();
     }
+    ImGui::PopTextWrapPos();
   }
   ImGui::End();
 

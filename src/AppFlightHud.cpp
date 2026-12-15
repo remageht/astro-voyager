@@ -525,15 +525,16 @@ void AppGL::drawContextualFlightHud() {
                                  ImGuiWindowFlags_NoSavedSettings;
     if (ImGui::Begin("##ZeroWarpCtl", nullptr, warpFlags)) {
       if (!m_warpOn) {
-        if (ImGui::Button(uiRu("🚀 ВАРП-ДВИГАТЕЛЬ (X)", "🚀 WARP DRIVE (X)"))) {
+        if (ImGui::Button(uiRu("🚀 ВАРП-КРУИЗ (X) · Enter: прыжок к цели",
+                                "🚀 WARP CRUISE (X) · Enter: jump to objective"))) {
           tryEngageWarp();
         }
       } else if (m_warpStatus == 1) {
-        if (ImGui::Button(uiRu("✕ ЗАГЛУШИТЬ ВАРП (X)", "✕ DISENGAGE WARP (X)"))) {
+        if (ImGui::Button(uiRu("✕ ВЫКЛЮЧИТЬ ВАРП (X)", "✕ DISENGAGE WARP (X)"))) {
           disengageWarp();
         }
         ImGui::SameLine();
-        ImGui::TextColored(ImVec4(0.55f, 0.65f, 0.78f, 1.0f), "F%d",
+        ImGui::TextColored(ImVec4(0.55f, 0.65f, 0.78f, 1.0f), "F%d · Enter: прыжок · [ ]: фактор",
                            m_warpFactor);
       }
     }
@@ -724,12 +725,12 @@ void AppGL::drawUnifiedShipTerminal() {
 
     // 6 Command Tabs
     const char* tabNames[6] = {
-      uiRu("1. НАВИГАЦИЯ & КАТАЛОГ", "1. NAVIGATION & CATALOG"),
+      uiRu("1. НАВИГАЦИЯ", "1. NAVIGATION"),
       uiRu("2. ВТОРОЙ МОЗГ", "2. SECOND BRAIN"),
-      uiRu("3. НАУКА & СПЕКТР", "3. SCIENCE & SPECTRUM"),
-      uiRu("4. СИСТЕМЫ КОРАБЛЯ & ВЕРФЬ", "4. SHIP SYSTEMS & YARD"),
-      uiRu("5. ЭКИПАЖ & КАЮТЫ", "5. CREW & QUARTERS"),
-      uiRu("6. ЖУРНАЛ СВЯЗИ & МИССИИ", "6. LOGS & MISSIONS")
+      uiRu("3. НАУКА", "3. SCIENCE"),
+      uiRu("4. СИСТЕМЫ", "4. SYSTEMS"),
+      uiRu("5. ЭКИПАЖ", "5. CREW"),
+      uiRu("6. ЖУРНАЛ", "6. LOGS")
     };
 
     const float tabBtnW = (ImGui::GetContentRegionAvail().x - 5 * 6.0f) / 6.0f;

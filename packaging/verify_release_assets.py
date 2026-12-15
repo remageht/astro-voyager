@@ -17,7 +17,20 @@ def compute_sha256(filepath: Path) -> str:
             h.update(chunk)
     return h.hexdigest().lower()
 
-def verify_assets(dist_dir: str) -> bool:
+def required_assets(version: str) -> list:
+    return [
+        f"astro-voyager-v{version}-windows-x86_64-portable.zip",
+        f"astro-voyager-v{version}-windows-x86_64.zip",
+        f"AstroVoyager-v{version}-setup.exe",
+        "astro-voyager.exe",
+        f"astro-voyager-v{version}-x86_64.AppImage",
+        f"astro-voyager-v{version}-linux-x86_64-portable.tar.gz",
+        "astro-voyager-macos-arm64.tar.gz",
+        "SHA256SUMS.txt",
+    ]
+
+
+def verify_assets(dist_dir: str, version: str = "") -> bool:
     dist = Path(dist_dir)
     if not dist.exists():
         print(f"[FAIL] Distribution directory does not exist: {dist}")
@@ -28,6 +41,16 @@ def verify_assets(dist_dir: str) -> bool:
     for f in all_files:
         size_mb = f.stat().st_size / (1024 * 1024)
         print(f"    - {f.name} ({size_mb:.2f} MB)")
+
+    # Обязательный состав релиза: пустой/неполный каталог — FAIL, а не SUCCESS.
+    # Self-generated SHA256SUMS сам себя не верифицирует (см. [WARN] ниже).
+    if version:
+        missing = [n for n in required_assets(version) if not (dist / n).exists()]
+        for n in missing:
+            print(f"[FAIL] Required release asset missing: {n}")
+        if missing:
+            return False
+        print(f"[*] Required release assets present for v{version}.")
 
     # Check checksums file if present
     checksum_file = dist / "SHA256SUMS.txt"
@@ -59,5 +82,10 @@ def verify_assets(dist_dir: str) -> bool:
 
 if __name__ == "__main__":
     target = sys.argv[1] if len(sys.argv) > 1 else "dist"
-    ok = verify_assets(target)
+    version = sys.argv[2] if len(sys.argv) > 2 else ""
+    if not version:
+        version_file = Path(__file__).resolve().parent.parent / "VERSION"
+        if version_file.exists():
+            version = version_file.read_text(encoding="utf-8").strip()
+    ok = verify_assets(target, version)
     sys.exit(0 if ok else 1)

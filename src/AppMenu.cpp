@@ -29,6 +29,10 @@ using detail::fuzzyMatch;
 using detail::kPowerDownSeconds;
 using detail::keyNameForCode;
 
+// Время показа подсказок клавиш hero (секунды в главном меню): сбрасывается
+// при открытии меню из полёта (AppGL.cpp) и при уходе на подстраницы.
+float g_heroKeyElapsed = 0.0f;
+
 namespace {
 
 // Палитра «тихой обсерватории»: фон уступает живому Kerr/кораблю, акцент только для действия.
@@ -341,7 +345,8 @@ bool drawMenuAction(const char* label, const ImVec2& size, bool primary = false,
     const ImVec2 ssz = subtitle ? ImGui::CalcTextSize(subtitle) : ImVec2(0.0f, 0.0f);
     const float totalH = tsz.y + (subtitle ? 4.0f + ssz.y : 0.0f);
     const float textY = p0.y + (size.y - totalH) * 0.5f;
-    dl->AddText(ImVec2(textX, textY), menuui::kAccentText, label);
+    drawTextClipped(dl, ImVec2(textX, textY), menuui::kAccentText, label,
+                    size.x - (textX - p0.x) - 44.0f);
     if (subtitle) {
       drawTextClipped(dl, ImVec2(textX, textY + tsz.y + 4.0f), menuui::kActionSubtitle,
                       subtitle, size.x - (textX - p0.x) - 44.0f);
@@ -389,8 +394,9 @@ bool drawMenuAction(const char* label, const ImVec2& size, bool primary = false,
     const ImVec2 ssz = subtitle ? ImGui::CalcTextSize(subtitle) : ImVec2(0.0f, 0.0f);
     const float totalH = tsz.y + (subtitle ? 3.0f + ssz.y : 0.0f);
     const float textY = p0.y + (size.y - totalH) * 0.5f;
-    dl->AddText(ImVec2(textX, textY),
-                hot > 0.5f ? menuui::kAccentText : ImGui::GetColorU32(menuui::kText), label);
+    drawTextClipped(dl, ImVec2(textX, textY),
+                    hot > 0.5f ? menuui::kAccentText : ImGui::GetColorU32(menuui::kText), label,
+                    size.x - (textX - p0.x) - 44.0f);
     if (subtitle) {
       dl->AddText(ImVec2(textX, textY + tsz.y + 3.0f),
                   IM_COL32(176, 198, 214, 220), subtitle);
@@ -1355,11 +1361,10 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   // затем плавно гаснут и не мешают (сами хоткеи работают всегда).
   // Время копится только пока рисуется hero, поэтому при повторных
   // входах в меню за сессию подсказки не возвращаются.
-  static float s_heroKeyElapsed = 0.0f;
   // В harness-е время пинится (s_harnessPinFps): подсказки не гаснут,
   // иначе кадр menu.png недетерминирован между прогонами.
-  if (!s_harnessPinFps) s_heroKeyElapsed += ImGui::GetIO().DeltaTime;
-  const float heroKeyAlpha = std::clamp((6.5f - s_heroKeyElapsed) / 1.5f, 0.0f, 1.0f);
+  if (!s_harnessPinFps) g_heroKeyElapsed += ImGui::GetIO().DeltaTime;
+  const float heroKeyAlpha = std::clamp((6.5f - g_heroKeyElapsed) / 1.5f, 0.0f, 1.0f);
   ImGui::SetWindowFontScale(compact ? 1.26f : 1.34f);
 
   // Рейл растворяется в кадре: длинное многоостановочное затухание. Короткий
@@ -1743,6 +1748,8 @@ void AppGL::drawMenu() {
       }
     }
   }
+
+  if (m_menuPage != 0) g_heroKeyElapsed = 0.0f;  // возврат в hero покажет подсказки снова
 
   // 2. Страница 0: Полноэкранный кинематографичный AAA Main Menu Hero
   if (m_menuPage == 0) {
@@ -3241,7 +3248,7 @@ static const WorkshopAssetEntry kWorkshopCatalog[] = {
    "Heavy-lift industrial colonial transport with magnetic grappling anchors and heavy plasma mining arrays."},
 
   {"voyager", "Звёздный странник «Вояджер»", "Star Voyager", 0,
-   "res/models/ark_ship.obj", "res/models/ark_ship", nullptr, 6.5f,
+   "res/models/voyager.obj", "res/models/voyager", nullptr, 6.5f,
    "Флагманский исследовательский звездолёт первой межзвёздной экспедиции к чёрной дыре Керра. Автономный научный комплекс глубокого космоса с центробежным кольцом обитания.",
    "Flagship exploration starship of the first interstellar mission to the Kerr black hole. Autonomous deep-space scientific complex with centrifugal habitat ring."},
 
@@ -3625,9 +3632,20 @@ void drawWorkshopTurntableGrid(Shader* shader, const glm::mat4& vp, const glm::v
 
 void AppGL::loadWorkshopModel(int modelIdx) {
   if (modelIdx < 0 || modelIdx >= static_cast<int>(kWorkshopCatalogCount)) return;
+  if (modelIdx == m_workshopLoadFailedIdx && !m_workshopModelLoaded) return;
+  const int prevIdx = m_workshopModelIdx;
   m_workshopModelIdx = modelIdx;
   const auto& entry = kWorkshopCatalog[modelIdx];
-  m_workshopModel.load(entry.objPath);
+  if (!m_workshopModel.load(entry.objPath)) {
+    // Битый/отсутствующий файл: не помечаем загруженной и не оставляем
+    // чужой меш под новым именем; выбор откатывается в вызывающем коде
+    // через m_workshopLoadFailedIdx.
+    m_workshopModelIdx = prevIdx;
+    m_workshopModelLoaded = false;
+    m_workshopLoadFailedIdx = modelIdx;
+    return;
+  }
+  m_workshopLoadFailedIdx = -1;
   if (entry.texBase && entry.texBase[0] != '\0') {
     m_workshopModel.loadTextures(entry.texBase);
   } else if (entry.sharedBase && entry.sharedBase[0] != '\0') {
@@ -4273,6 +4291,7 @@ void AppGL::drawWorkshopPage(float colAreaH) {
     menuSection(m_headingFont,
                 fleetShip ? uiRu("Типовая телеметрия класса", "Typical class telemetry")
                           : uiRu("Телеметрия", "Telemetry"));
+    ImGui::PushTextWrapPos(inspW - 24.0f);
     if (!fleetShip) {
       ImGui::TextWrapped("%s", uiRu("Для этой модели доступен только общий контур.",
                                     "Only the overall contour is available for this model."));
@@ -4311,7 +4330,7 @@ void AppGL::drawWorkshopPage(float colAreaH) {
       ImGui::Text("%s: %s", uiRu("Герметичность", "Hermetic Seal"), uiRu("0.00 Па/мин [НОМИНАЛ]", "0.00 Pa/min [NOMINAL]"));
       ImGui::Text("%s: %s", uiRu("Дальномер", "Ranging"), uiRu("Лидар 0.12 м/с", "LIDAR Guided 0.12 m/s"));
     }
-
+    ImGui::PopTextWrapPos();
 
     // 3. Текстуры PBR
     menuSection(m_headingFont, uiRu("PBR КАРТЫ (24-BIT BMP)", "PBR TEXTURE MAPS"));

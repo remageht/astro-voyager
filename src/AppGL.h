@@ -45,6 +45,9 @@ struct ImFont;
 namespace astro {
 struct ConstellationInfo;
 
+// Время показа подсказок клавиш главного меню (определение — AppMenu.cpp).
+extern float g_heroKeyElapsed;
+
 // === MenuSky ===: forward-decls (Shader/ScreenQuad отвечаются в .cpp).
 class Shader;
 class ScreenQuad;
@@ -442,7 +445,7 @@ class AppGL {
   float m_menuHoverSignal = 0.0f;
   int m_menuHoverKindSignal = 0;
   unsigned int m_menuDiskMaskTex = 0;
-  bool m_menuProceduralDisk = false;
+  bool m_menuProceduralDisk = true;  // GPU-диск по умолчанию: 0% CPU против 195 JPEG на потоке
   unsigned int updateMenuVideo(double time);
   void renderMenuBackdrop(int width, int height, double time);
   void renderIntroFrame(int width, int height, double time);
@@ -525,6 +528,7 @@ class AppGL {
   std::unique_ptr<Shader> m_workshopShader;
   bool m_workshopShaderTried = false;
   bool m_workshopModelLoaded = false;
+  int m_workshopLoadFailedIdx = -1;  // битая карточка: не ретраить каждый кадр
 
   void drawPatchNotesModal();
   bool m_hideUI = false;

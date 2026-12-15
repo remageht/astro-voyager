@@ -1,6 +1,7 @@
 ; Astro Voyager - free Inno Setup 6 installer script (v3.9.0 packaging).
-; Free alternative to paid code signing: same staged payload as the portable
-; zip (dist/stage/*), so installer content and zip content never diverge.
+; Installer payload = portable payload (dist/stage-install/*, copied from
+; dist/portable by CI): exe + shaders + res, so the installed game is playable.
+; The bare dist/stage (exe+docs) is NOT installer-worthy - it has no assets.
 ; Build in CI from the repo root:
 ;   iscc /DAPP_VERSION=<ver> packaging/installer.iss
 ; Saves live in %APPDATA% (see src/SaveGame.cpp) so uninstalling never
@@ -24,7 +25,7 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
-LicenseFile=..\dist\stage\LICENSE
+LicenseFile=..\dist\stage-install\LICENSE
 OutputDir=..\dist
 OutputBaseFilename=AstroVoyager-v{#APP_VERSION}-setup
 SetupIconFile=app.ico
@@ -40,7 +41,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; \
   GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\dist\stage\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\stage-install\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

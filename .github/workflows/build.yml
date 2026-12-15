@@ -246,17 +246,27 @@ jobs:
           } else {
             Write-Host 'No res/models in this run - skipping the portable-with-assets archive.'
           }
-          # Free Inno Setup installer built from the same staged payload as
-          # the zip, so portable zip and installer contents never diverge.
-          # ISCC is preinstalled on GitHub windows runners.
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path -LiteralPath $iscc)) {
-            Write-Host 'ISCC.exe not found - installing Inno Setup via choco.'
-            choco install innosetup -y --no-progress | Out-Null
+          # Установщик собирается из portable-дерева (полный payload с res/),
+          # а не из минимального stage (exe+docs): иначе ставится неиграбельный
+          # голый exe. На тегах отсутствующий portable — жёсткая ошибка.
+          if (-not (Test-Path dist/portable)) {
+            if ($env:GITHUB_REF_NAME -like 'v*') { throw 'portable payload missing on tag build - refusing to build a bare installer' }
+            Write-Host 'No portable payload - installer skipped.'
+          } else {
+            $objs = (Get-ChildItem dist/portable/res/models -Filter *.obj).Count
+            if ($objs -lt 81) { throw "incomplete portable payload: $objs obj (expected >= 81)" }
+            New-Item -ItemType Directory -Force dist/stage-install | Out-Null
+            Copy-Item dist/portable/* dist/stage-install/ -Recurse -Force
+            # ISCC is preinstalled on GitHub windows runners.
             $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path -LiteralPath $iscc)) {
+              Write-Host 'ISCC.exe not found - installing Inno Setup via choco.'
+              choco install innosetup -y --no-progress | Out-Null
+              $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            }
+            & $iscc "/DAPP_VERSION=$ver" packaging/installer.iss
+            Get-FileHash dist/AstroVoyager-v*-setup.exe -Algorithm SHA256 | Format-Table -AutoSize
           }
-          & $iscc "/DAPP_VERSION=$ver" packaging/installer.iss
-          Get-FileHash dist/AstroVoyager-v*-setup.exe -Algorithm SHA256 | Format-Table -AutoSize
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -439,7 +449,7 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cd ..
-          python3 packaging/verify_release_assets.py release-dist
+          python3 packaging/verify_release_assets.py release-dist "$(tr -d '[:space:]' < VERSION)"
       - name: Publish to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}

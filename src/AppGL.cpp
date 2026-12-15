@@ -923,6 +923,7 @@ void AppGL::processInput(float deltaTime) {
     // Esc closes top-most overlay or modal before opening main menu
     if (!closeTopModal()) {
       m_inMenu = true;
+      g_heroKeyElapsed = 0.0f;  // подсказки клавиш снова при входе в меню из полёта
       m_menuBooting = true;
       m_menuBootTimer = 0.0f;
       m_menuClosing = false;
@@ -1941,6 +1942,7 @@ void AppGL::drawSpectrometer() {
                         "Astrophysical Spectrometer (C)###Spectrometer"),
                    &m_spectrometerOpen)) {
     // Header
+    ImGui::PushTextWrapPos(492.0f);
     ImGui::TextColored(ImVec4(0.25f, 0.85f, 1.0f, 1.0f), "%s: %s",
                        uiRu("ОБЪЕКТ СКАНИРОВАНИЯ", "SCAN TARGET"), sp.targetName.c_str());
     ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.30f, 1.0f), "%s: %s",
@@ -1949,6 +1951,7 @@ void AppGL::drawSpectrometer() {
     ImGui::Text("T_eff: %.0f K  |  B: %.2e T  |  %s: %s",
                 sp.surfaceTempK, sp.magneticFieldTesla,
                 uiRu("Радиация", "Radiation"), sp.radiationLevel.c_str());
+    ImGui::PopTextWrapPos();
 
     if (sp.hasBiosignature) {
       ImGui::TextColored(ImVec4(0.2f, 0.95f, 0.4f, 1.0f), "☘ %s",
@@ -5372,7 +5375,7 @@ void AppGL::drawSlidesOverlay() {
     const float gap = 18.0f * ui;
     const float textW = disp.x * 0.76f - 2.0f * pad;
     const std::vector<SlideTextLine> lines =
-        slideWrapText(font, bodyPx, textW, bodyTxt ? bodyTxt : "", 3);
+        slideWrapText(font, bodyPx, textW, bodyTxt ? bodyTxt : "", 6);
 
     int iw = 0;
     int ih = 0;
@@ -5911,7 +5914,9 @@ void AppGL::drawMissionHud() {
         ImGui::Spacing();
         ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.30f, 1.0f), "[%s]",
                            uiRu("СЮЖЕТНАЯ ЭКСПЕДИЦИЯ", "STORY EXPEDITION"));
+        ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + 310.0f);
         ImGui::TextUnformatted(uiRu(ch->titleRu.c_str(), ch->titleEn.c_str()));
+        ImGui::PopTextWrapPos();
         ImGui::SetWindowFontScale(0.85f);
         ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + 310.0f);
         ImGui::TextColored(ImVec4(0.68f, 0.72f, 0.80f, 1.0f), "%s",
@@ -5961,7 +5966,9 @@ void AppGL::drawMissionHud() {
           ImGui::SameLine();
           ImGui::TextColored(ImVec4(0.40f, 0.90f, 0.60f, 1.0f), "+%d RP", c.rewardRP);
 
+          ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + 310.0f);
           ImGui::TextUnformatted(uiRu(c.titleRu.c_str(), c.titleEn.c_str()));
+          ImGui::PopTextWrapPos();
 
           if (c.status == MissionStatus::Completed) {
             ImGui::TextColored(ImVec4(static_cast<float>(pal.success.x),
@@ -7446,7 +7453,7 @@ void AppGL::drawActionHorizon() {
       ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.45f, 0.85f, 0.95f));
       ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.98f, 1.0f, 1.0f));
       char jmpBtn[64];
-      std::snprintf(jmpBtn, sizeof(jmpBtn), "%s: %s (J)",
+      std::snprintf(jmpBtn, sizeof(jmpBtn), "%s: %s (Enter)",
                     uiRu("🚀 ВАРП-ПРЫЖОК К", "🚀 WARP JUMP TO"), cat[static_cast<size_t>(sel)].name.c_str());
       if (ImGui::Button(jmpBtn)) {
         startWarpJump(tgtId);
@@ -9764,8 +9771,10 @@ void AppGL::drawHelpContent() {
   };
 
   head("ПОЛЁТ", "FLIGHT");
-  bullet("WASD — движение, Space / Shift — вверх / вниз", "WASD move, Space / Shift up / down");
-  bullet("Мышь (перетаскиванием) — обзор", "Drag mouse to look around");
+  bullet("WASD — движение, Space — вверх, Ctrl — вниз, Shift в движении — форсаж (тратит топливо)",
+         "WASD move, Space up, Ctrl down, Shift while moving — boost (burns fuel)");
+  bullet("Мышь (зажать и вести) — обзор; корабль дрейфует по инерции — гасите встречным S",
+         "Hold mouse button and move — look; the ship drifts by inertia — counter with S");
   bullet("X — варп-двигатель вкл / выкл", "X warp drive on / off");
   bullet("Enter — прыжок к цели экспедиции (в варп-круизе); [ / ] — фактор варпа, Tab — терминал с выбором пункта назначения",
          "Enter — jump to the expedition objective (in warp cruise); [ / ] warp factor, Tab terminal destination picker");
@@ -9773,13 +9782,19 @@ void AppGL::drawHelpContent() {
   bullet("O — авто-орбита вокруг станции (WASD выходит)", "O auto-orbit around station (WASD exits)");
   bullet("/ — поиск станции", "/ focus station search");
   bullet("Двойной клик по объекту — полететь к нему", "Double-click an object to fly to it");
+  bullet("E — стыковка у станции (появится кнопка, когда подлетите вплотную; верфь откроется сама)",
+         "E — dock at a station (a button appears when you fly right up; the shipyard opens on its own)");
+  bullet("C — спектрометр: сканирование даёт +100 RP (очки исследований — на верфи и колонии). K — Кодекс; у стыка K стыкует/отстыковывает",
+         "C — spectrometer: scanning grants +100 RP (Research Points, spent at the shipyard and colonies). K — Codex; at a dock K docks/undocks");
+  bullet("G — шасси (у поверхности планет)", "G — landing gear (near planet surfaces)");
 
   head("КАМЕРА И ИНТЕРФЕЙС", "CAMERA & INTERFACE");
   bullet("V — камера: кабина / сзади / обзор", "V camera view: cockpit / behind / overview");
   bullet("H — скрыть / показать интерфейс", "H hide / show UI");
   bullet("F8 — фоторежим (экспозиция + сохранение PNG)", "F8 photo mode (exposure + Save PNG)");
   bullet("J — бортовой журнал", "J story journal");
-  bullet("N — карта экспедиции", "N expedition map");
+  bullet("N — карта экспедиции, M — 3D-карта системы, Tab — терминал корабля", "N expedition map, M 3D system map, Tab ship terminal");
+  bullet("U — свернуть/развернуть журнал квестов", "U collapse/expand quest journal");
   bullet("F1 — эта справка", "F1 toggle this help");
 
   head("СИСТЕМА", "SYSTEM");
@@ -9787,7 +9802,7 @@ void AppGL::drawHelpContent() {
   bullet("- / = — темп времени вниз / вверх", "- / = time pace down / up");
   bullet("Del — удалить выбранный камень", "Del delete selected rock");
   bullet("F5 / F6 — экспорт / импорт путешествия", "F5 export journey, F6 import journey");
-  bullet("ESC — назад в меню", "ESC back to menu");
+  bullet("ESC — закрыть верхнее окно/панель, затем назад в меню", "ESC closes the topmost window/panel first, then back to menu");
 }
 
 void AppGL::drawHelpOverlay() {
