@@ -901,6 +901,7 @@ class AppGL {
   bool m_prevUPressed = false;  // U: toggle Quest tracker collapse in flight HUD
   ship::OrbitalCruiseTelemetry m_orbitTelem;
   void toggleOrbitalCruise();
+  void toggleAutoOrbit();  // O: автоорбита у станции (клавиша и кнопки, #318)
   void updateOrbitalCruise(float deltaTime, double throttleAdjust);
 
   // === Cinematography Director & Scientific GW Instrument === (v4.4.0)

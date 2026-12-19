@@ -1165,13 +1165,7 @@ void AppGL::processInput(float deltaTime) {
 
   const bool oDown = (glfwGetKey(win, GLFW_KEY_O) == GLFW_PRESS);
   if (oDown && !m_prevOPressed && !io.WantCaptureKeyboard) {
-    m_orbitOn = !m_orbitOn;
-    if (m_orbitOn) {
-      // Стартуем с текущего азимута, чтобы не было рывка.
-      const double px = m_camera.position.x;
-      const double pz = m_camera.position.z;
-      m_orbitAngle = static_cast<float>(std::atan2(pz, px));
-    }
+    toggleAutoOrbit();
   }
   m_prevOPressed = oDown;
   // === Beauty === end
@@ -7733,6 +7727,12 @@ if (s_harnessPinFps) ImGui::GetIO().Framerate = 60.0f;
                     ImVec2(150.0f, 0))) {
     toggleOrbitalCruise();
   }
+  // #318: автоорбита O раньше была только клавишей+F1 — теперь кнопка рядом с [R].
+  if (ImGui::Button(m_orbitOn ? uiRu("[O] Автоорбита: вкл", "[O] Auto-orbit: ON")
+                              : uiRu("[O] Автоорбита у станции", "[O] Auto-orbit station"),
+                    ImVec2(300.0f, 0))) {
+    toggleAutoOrbit();
+  }
 
   // Station search box with hotkey '/' focus
   if (m_searchFocusRequest) {
@@ -9935,6 +9935,7 @@ void AppGL::drawHelpContent() {
 
   head("КАМЕРА И ИНТЕРФЕЙС", "CAMERA & INTERFACE");
   bullet("V — камера: кабина / сзади / обзор", "V camera view: cockpit / behind / overview");
+  bullet("Колесо мыши — зум камеры в виде «сзади»", "Mouse wheel — camera zoom in chase view");
   bullet("H — скрыть / показать интерфейс", "H hide / show UI");
   bullet("F8 — фоторежим (экспозиция + сохранение PNG)", "F8 photo mode (exposure + Save PNG)");
   bullet("J — бортовой журнал", "J story journal");

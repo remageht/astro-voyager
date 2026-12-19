@@ -58,6 +58,17 @@ void AppGL::toggleLandingGear() {
   }
 }
 
+void AppGL::toggleAutoOrbit() {
+  // #318: один вход для клавиши O и кнопок (Navigator/контекстный HUD).
+  m_orbitOn = !m_orbitOn;
+  if (m_orbitOn) {
+    // Стартуем с текущего азимута, чтобы не было рывка.
+    const double px = m_camera.position.x;
+    const double pz = m_camera.position.z;
+    m_orbitAngle = static_cast<float>(std::atan2(pz, px));
+  }
+}
+
 bool AppGL::isAnyModalOpen() const {
   return m_discoveryCardOpen || m_createNoteModalOpen || m_cassetteDeckOpen ||
          m_constellationAlignOpen || m_surfaceReportOpen || m_spectrometerOpen ||
@@ -279,6 +290,29 @@ void AppGL::drawContextualFlightHud() {
     ImVec2 sz = ImGui::CalcTextSize(tBuf);
     int aNav = static_cast<int>(200.0f * m_hudShieldAlpha);
     dl->AddText(ImVec2(ctr.x - sz.x * 0.5f, ctr.y - 38.0f), IM_COL32(56, 189, 248, aNav), tBuf);
+    // #318: гравитационные часы у ЧД — та же формула, что классика
+    // (dTau/dt = sqrt(1 - Rs/r)); в Zero-UI раньше не показывались.
+    if (curSt->type == StationType::BlackHole) {
+      double rs = static_cast<double>(m_sceneManager->getSettings().rs);
+      if (rs < 0.1) rs = 1.0;
+      const double ratioRs = d / rs;
+      const double clockRate = (ratioRs > 1.001) ? std::sqrt(std::max(0.0, 1.0 - 1.0 / ratioRs)) : 0.0;
+      char clockBuf[64];
+      std::snprintf(clockBuf, sizeof(clockBuf),
+                    uiRu("часы %.3f x @ %.1f Rs", "clock %.3f x @ %.1f Rs"),
+                    clockRate, ratioRs);
+      const ImVec2 csz = ImGui::CalcTextSize(clockBuf);
+      dl->AddText(ImVec2(ctr.x - csz.x * 0.5f, ctr.y - 56.0f),
+                  IM_COL32(190, 170, 120, aNav), clockBuf);
+    }
+  }
+
+  // #318: зум колесом — только в виде сзади; подпись под прицелом в этом виде.
+  if (m_viewMode == view::ViewMode::Chase) {
+    const char* zoomHint = uiRu("колесо — зум камеры", "wheel — camera zoom");
+    const ImVec2 zsz = ImGui::CalcTextSize(zoomHint);
+    dl->AddText(ImVec2(ctr.x - zsz.x * 0.5f, ctr.y + 28.0f),
+                IM_COL32(120, 140, 165, 170), zoomHint);
   }
 
   // 2. Left Holo-Arc: Speed & Throttle (Visible with subtle baseline in cruise, flaring on maneuvers)
@@ -493,6 +527,12 @@ void AppGL::drawContextualFlightHud() {
           if (ImGui::Button(uiRu("[E] СТЫКОВКА СО СТАНЦИЕЙ", "[E] DOCK WITH STATION"))) {
             startDockSequence(nearDockId);
           }
+          ImGui::SameLine();
+          // #318: автоорбита O у станции кнопкой рядом со стыковкой.
+          if (ImGui::Button(m_orbitOn ? uiRu("[O] Автоорбита: вкл", "[O] Auto-orbit: ON")
+                                       : uiRu("[O] Автоорбита", "[O] Auto-orbit"))) {
+            toggleAutoOrbit();
+          }
           ImGui::PopStyleColor();
         } else if (m_landingTelem.isLanded) {
           ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.15f, 0.45f, 0.25f, 0.95f));
@@ -605,6 +645,37 @@ void AppGL::drawContextualFlightHud() {
       ImGui::SameLine();
       if (ImGui::Button(uiRu("[K] Кодекс", "[K] Codex"))) {
         m_codexOpen = !m_codexOpen;
+      }
+      // #318: пауза/темп/фото — в классике это транспортная панель (не рисуется
+      // в Zero-UI), здесь компактный ряд теми же вызовами.
+      {
+        const bool pausedNow = m_sceneManager->isPaused();
+        if (ImGui::Button(pausedNow ? uiRu("|> (P)", "Resume (P)")
+                                    : uiRu("II (P)", "Pause (P)"))) {
+          m_sceneManager->togglePause();
+        }
+        ImGui::SameLine();
+        const float paceNow = m_sceneManager->getTimeScale();
+        const char* paceLabels[kTimePacePresetCount] = {"1x", "10x", "60x", "300x", "1000x"};
+        for (int i = 0; i < kTimePacePresetCount; ++i) {
+          const bool paceActive =
+              !pausedNow && std::abs(paceNow - kTimePacePresets[i]) < 0.001f;
+          if (paceActive) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.16f, 0.45f, 0.65f, 1.0f));
+          }
+          if (ImGui::Button(paceLabels[i])) {
+            if (m_sceneManager->isPaused()) m_sceneManager->togglePause();
+            m_sceneManager->setTimeScale(kTimePacePresets[i]);
+          }
+          if (paceActive) {
+            ImGui::PopStyleColor();
+          }
+          ImGui::SameLine();
+        }
+        if (ImGui::Button(uiRu("F8 Фото", "F8 Photo"))) {
+          m_photoMode = !m_photoMode;
+          if (m_photoMode) m_hideUI = true;
+        }
       }
     }
     ImGui::End();

@@ -1888,6 +1888,7 @@ int AppGL::captureAllScreenshots(const std::string& outDir, bool diskOn) {
   app.m_landingTelem.variometerAlpha = 1.0f;
   app.m_hudActionAlpha = 1.0f;
   app.m_hudThrottleAlpha = 1.0f;
+  app.m_hudShieldAlpha = 1.0f;  // заодно виден навигационный заголовок + часы ЧД (#318)
   for (int frame = 0; frame < 5; ++frame) {
     app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
     ImGui_ImplOpenGL3_NewFrame();
