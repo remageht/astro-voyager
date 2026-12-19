@@ -735,6 +735,9 @@ class AppGL {
   // а маяк стадии 24 превращает прыжок к M13 в маршрут без топлива.
   float warpRechargeScale() const;  // 1 / (1 + boost), 1.0 без колоний
   float jumpFuelCostK(const std::string& targetId) const;  // сложность + Казимир + конденсаторы + маяк
+  // Цель Enter-прыжка: цель экспедиции, иначе выбранная в терминале/панели
+  // станция (не текущая). Один источник правды для Enter и превью цены (#315).
+  std::string warpEnterTargetId() const;
   float m_shieldMax = 100.0f;  // ship::shieldCapacity(boost), пересчитывается в sim
   int m_warpSel = 0;  // выбор пункта в варп-панели
   int m_shipStyle = 0;  // корпус корабля: 0 Dart, 1 Ring Ship v2, 2 Shuttle, 3 Model (OBJ), 4 Mining Dreadnought

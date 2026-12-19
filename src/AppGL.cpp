@@ -3914,6 +3914,11 @@ void AppGL::drawModernStatusBar() {
                          "%s %s @ %.1f Rs",
                          uiRu("часы", "clock"), clockBuf,
                          static_cast<double>(ratioRs));
+      // #315: что значит «0.970 x» — только тултипом, верхняя панель узкая.
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", uiRu("Темп ваших бортовых часов относительно далёкого наблюдателя: 1.000 — далеко от чёрной дыры, меньше — ваше время идёт медленнее (радиосвязь запаздывает так же).",
+                                     "Your onboard clock rate vs a distant observer: 1.000 = far from the black hole; lower = your time runs slower (radio lags the same way)."));
+      }
     }
   }
   ImGui::End();
@@ -7336,15 +7341,12 @@ void AppGL::drawCenterReticleHud() {
   float spd = static_cast<float>(std::sqrt(m_shipVel.x * m_shipVel.x + m_shipVel.y * m_shipVel.y +
                                            m_shipVel.z * m_shipVel.z));
   char spdBuf[64];
-  if (m_warpOn) {
-    std::snprintf(spdBuf, sizeof(spdBuf), "%.2f AU/s", spd * 0.001f);
-  } else {
-    std::snprintf(spdBuf, sizeof(spdBuf), "%.1f km/s", spd * 5.0f);
-  }
+  // #315: одна шкала km/s везде (раньше варп показывал AU/s с разрывом x5000).
+  std::snprintf(spdBuf, sizeof(spdBuf), "%.1f km/s", spd * 5.0f);
   char thrBuf[64];
   std::snprintf(thrBuf, sizeof(thrBuf), "THR %.0f%%", m_camSpeed * 100.0);
 
-  const float leftTileH = m_warpOn ? 78.0f : 60.0f;  // +16: строка легенды единиц скорости (#314)
+  const float leftTileH = m_warpOn ? 62.0f : 44.0f;
   dl->AddRectFilled(ImVec2(ctr.x - 170.0f, ctr.y - 14.0f),
                     ImVec2(ctr.x - 45.0f, ctr.y - 14.0f + leftTileH),
                     IM_COL32(4, 8, 16, 175), 4.0f);
@@ -7359,9 +7361,7 @@ void AppGL::drawCenterReticleHud() {
     std::snprintf(wfBuf, sizeof(wfBuf), "F%d WARP", m_warpFactor);
     drawHaloText(ImVec2(ctr.x - 160.0f, ctr.y + 26.0f), amber, wfBuf);
   }
-  // #314: легенда шкалы скорости (km/s вне варпа, AU/s в варпе) — в плитке.
-  drawHaloText(ImVec2(ctr.x - 160.0f, ctr.y + (m_warpOn ? 44.0f : 26.0f)), slate,
-               uiRu("км/с · AU/s — варп", "km/s · AU/s — warp"));
+  // Единая шкала km/s: легенда прошлого батча больше не нужна (#315).
 
   // Right arch: shield/fuel segmented bars with obsidian backing
   float sh = std::clamp(m_ship.shield / m_shieldMax, 0.0f, 1.0f);
@@ -9109,6 +9109,17 @@ void AppGL::drawShipHud() {
                      ImVec4(1.0f, 0.75f, 0.2f, 1.0f);
     ImGui::TextColored(gearCol, "%s: %s", uiRu("[G] Шасси", "[G] Gear"), uiRu(gearStrRu, gearStrEn));
 
+    // #315: приливная нагрузка в классике раньше не показывалась вовсе.
+    // >=35% — сбор науки в радиации x1.35 (Types.h radiationTelemetryStep).
+    if (m_ship.tidalStrain > 0.04f) {
+      const bool tidalBoost = m_ship.tidalStrain >= 0.35f;
+      ImGui::TextColored(tidalBoost ? ImVec4(0.95f, 0.75f, 0.30f, 1.0f)
+                                    : ImVec4(0.60f, 0.70f, 0.85f, 1.0f),
+                         "%s: %.0f%%%s", uiRu("Приливная нагрузка", "Tidal strain"),
+                         static_cast<double>(m_ship.tidalStrain * 100.0f),
+                         tidalBoost ? uiRu(" · наука x1.35", " · science x1.35") : "");
+    }
+
     if (m_landingTelem.isLanded) {
       ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.4f, 1.0f), "%s",
                          uiRu("[ ПОСАДКА НА ГРУНТ ]", "[ SURFACE TOUCHDOWN ]"));
@@ -9885,8 +9896,8 @@ void AppGL::drawHelpContent() {
   bullet("C — спектрометр (у мира-кандидата C вместо этого основывает колонию): сканирование даёт +100 RP (очки исследований — на верфи и колонии). K — Кодекс; у стыка K стыкует/отстыковывает",
          "C — spectrometer (at a candidate world C founds the colony instead): scanning grants +100 RP (Research Points, spent at the shipyard and colonies). K — Codex; at a dock K docks/undocks");
   bullet("G — шасси (у поверхности планет)", "G — landing gear (near planet surfaces)");
-  bullet("Единицы: Rs — радиусы Шварцшильда (расстояние до центра системы в них же); β в спектрометре — ваша скорость в долях скорости света, от неё доплеровский сдвиг; скорость на дуге — km/s вне варпа и AU/s в варпе (числа из разных шкал напрямую не сравнивать)",
-         "Units: Rs = Schwarzschild radii (distance to the system centre measured in them); β in the spectrometer is your speed as a fraction of light speed — it drives the Doppler shift; arc speed reads km/s in cruise and AU/s in warp (different ship-computer scales — do not compare raw numbers across modes)");
+  bullet("Единицы: Rs — радиусы Шварцшильда (расстояние до центра системы в них же); β в спектрометре — ваша скорость в долях скорости света, от неё доплеровский сдвиг; скорость на дуге везде в km/s (бортовая шкала: 1 ед. скорости = 5 km/s); ly/s в варп-панели — витринная скорость пузыря по фактору F, не ваша скорость",
+         "Units: Rs = Schwarzschild radii (distance to the system centre measured in them); β in the spectrometer is your speed as a fraction of light speed — it drives the Doppler shift; arc speed is always km/s (ship scale: 1 velocity unit = 5 km/s); the warp panel ly/s is the showcase bubble speed by factor F, not your velocity");
 
   head("КАМЕРА И ИНТЕРФЕЙС", "CAMERA & INTERFACE");
   bullet("V — камера: кабина / сзади / обзор", "V camera view: cockpit / behind / overview");
@@ -10761,6 +10772,26 @@ float AppGL::jumpFuelCostK(const std::string& targetId) const {
   return jtune.jumpCostK * casimirK * capK * beaconK * crewK;
 }
 
+std::string AppGL::warpEnterTargetId() const {
+  const Station* curStation = m_sceneManager ? m_sceneManager->getCurrentStation() : nullptr;
+  std::string jumpTarget = getActiveObjectiveStationId();
+  if (jumpTarget.empty() || (curStation && curStation->id == jumpTarget)) {
+    const std::vector<Station>& cat = builtinCatalog();
+    const int sel = std::clamp(m_warpSel, 0, static_cast<int>(cat.size()) - 1);
+    jumpTarget = cat[static_cast<size_t>(sel)].id;
+    if (curStation && curStation->id == jumpTarget) {
+      for (size_t k = 1; k < cat.size(); ++k) {
+        const size_t idx = (static_cast<size_t>(sel) + k) % cat.size();
+        if (cat[idx].id != curStation->id) {
+          jumpTarget = cat[idx].id;
+          break;
+        }
+      }
+    }
+  }
+  return jumpTarget;
+}
+
 void AppGL::startWarpJump(const std::string& id) {
   const Station* cur = m_sceneManager->getCurrentStation();
   if (!m_warpOn || m_warpStatus != 1) return;  // только из Cruise
@@ -10843,22 +10874,7 @@ bool AppGL::updateWarp(float deltaTime) {
                            (glfwGetKey(win, GLFW_KEY_KP_ENTER) == GLFW_PRESS);
     if (enterDown && !m_prevJumpPressed && m_warpOn && m_warpStatus == 1 && !m_jumpCine &&
         m_slidesCurrent.empty()) {
-      const Station* curStation = m_sceneManager ? m_sceneManager->getCurrentStation() : nullptr;
-      std::string jumpTarget = getActiveObjectiveStationId();
-      if (jumpTarget.empty() || (curStation && curStation->id == jumpTarget)) {
-        const std::vector<Station>& cat = builtinCatalog();
-        const int sel = std::clamp(m_warpSel, 0, static_cast<int>(cat.size()) - 1);
-        jumpTarget = cat[static_cast<size_t>(sel)].id;
-        if (curStation && curStation->id == jumpTarget) {
-          for (size_t k = 1; k < cat.size(); ++k) {
-            const size_t idx = (static_cast<size_t>(sel) + k) % cat.size();
-            if (cat[idx].id != curStation->id) {
-              jumpTarget = cat[idx].id;
-              break;
-            }
-          }
-        }
-      }
+      const std::string jumpTarget = warpEnterTargetId();
       if (!jumpTarget.empty()) startWarpJump(jumpTarget);
     }
     m_prevJumpPressed = enterDown;
@@ -11405,8 +11421,24 @@ void AppGL::drawWarpPanel() {
     ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.35f, 1.0f),
                        "No warp drive on this hull (Dart/Shuttle are sublight)");
   }
+  // #315: цена прыжка и остаток топлива ДО нажатия (раньше отказ приходил
+  // только сообщением после Enter). Фактор F цену не меняет — так и пишем.
+  const float tgtFuelCost = ship::kJumpFuelCost * jumpFuelCostK(tgtId);
+  const bool tgtFuelOk = ship::canJump(m_ship, jumpFuelCostK(tgtId));
+  {
+    char fuelBuf[128];
+    std::snprintf(fuelBuf, sizeof(fuelBuf),
+                  uiRu("Топливо прыжка: −%.0f (остаток %.0f)",
+                       "Jump fuel: −%.0f (balance %.0f)"),
+                  static_cast<double>(tgtFuelCost), static_cast<double>(m_ship.fuel));
+    ImGui::TextColored(tgtFuelOk ? ImVec4(0.55f, 0.90f, 0.65f, 1.0f)
+                                 : ImVec4(1.0f, 0.45f, 0.40f, 1.0f),
+                       "%s", fuelBuf);
+  }
+  ImGui::TextDisabled("%s", uiRu("(фактор F цену топлива не меняет)",
+                                  "(factor F does not change fuel cost)"));
   const bool canJump =
-      (m_warpStatus == 1 && curSt && curSt->id != tgtId && warpCap);
+      (m_warpStatus == 1 && curSt && curSt->id != tgtId && warpCap && tgtFuelOk);
   // Выбор корпуса корабля (смена вида).
   {
   const char* hullNames[] = {ship::kShipStyleNames[0], ship::kShipStyleNames[1],

@@ -302,11 +302,9 @@ void AppGL::drawContextualFlightHud() {
     dl->PathStroke(IM_COL32(56, 189, 248, a255), 0, 3.0f);
 
     char spdBuf[64];
-    if (m_warpOn) {
-      std::snprintf(spdBuf, sizeof(spdBuf), "%.2f AU/s", spd * 0.001f);
-    } else {
-      std::snprintf(spdBuf, sizeof(spdBuf), "%.1f km/s", spd * 5.0f);
-    }
+    // #315: одна шкала km/s везде. Раньше в варпе было AU/s с коэффициентом
+    // x5000 к km/s — скорость на дуге «прыгала» при включении варпа.
+    std::snprintf(spdBuf, sizeof(spdBuf), "%.1f km/s", spd * 5.0f);
     dl->AddText(ImVec2(ctr.x - 170.0f, ctr.y - 14.0f), IM_COL32(248, 250, 252, a255), spdBuf);
     char thrBuf[64];
     if (m_ship.boostActive) {
@@ -324,11 +322,7 @@ void AppGL::drawContextualFlightHud() {
     } else if (m_orbitCruiseActive) {
       dl->AddText(ImVec2(ctr.x - 170.0f, ctr.y + 22.0f), IM_COL32(52, 211, 153, a200), "ORBIT HOLD");
     }
-    // #314: шкала скорости меняется с варпом (km/s <-> AU/s) — легенда рядом,
-    // чтобы числа не читались как скачок скорости при включении варпа.
-    dl->AddText(ImVec2(ctr.x - 170.0f, ctr.y + 40.0f),
-                IM_COL32(120, 140, 165, a120),
-                uiRu("км/с · AU/s — варп", "km/s · AU/s — warp"));
+    // Единой шкалы скорости достаточно: km/s и в круизе, и в варпе (#315).
   }
 
   // 3. Right Holo-Matrix: Tri-Arc Core Vitals (Shield, Hull, Fuel)
@@ -401,8 +395,13 @@ void AppGL::drawContextualFlightHud() {
       dl->PathArcTo(ctr, strainR, minT, tAng, 16);
       dl->PathStroke(strainCol, 0, 2.5f);
 
-      char tBuf[64];
-      std::snprintf(tBuf, sizeof(tBuf), "TIDAL %.0f%%", tStrain * 100.0f);
+      char tBuf[80];
+      // #315: >=35% — сбор науки в радиации ускорен x1.35 (risk/reward подпись).
+      if (tStrain >= 0.35f) {
+        std::snprintf(tBuf, sizeof(tBuf), "TIDAL %.0f%% · science x1.35", tStrain * 100.0f);
+      } else {
+        std::snprintf(tBuf, sizeof(tBuf), "TIDAL %.0f%%", tStrain * 100.0f);
+      }
       dl->AddText(ImVec2(ctr.x + 95.0f, ctr.y + 36.0f), strainCol, tBuf);
 
       if (tStrain > 0.70f) {
@@ -581,6 +580,22 @@ void AppGL::drawContextualFlightHud() {
         ImGui::SameLine();
         ImGui::TextColored(ImVec4(0.55f, 0.65f, 0.78f, 1.0f), "F%d · Enter: прыжок · [ ]: фактор",
                            m_warpFactor);
+        // #315: превью Enter-прыжка — цель и цена топлива до нажатия.
+        {
+          const std::string enterTgt = warpEnterTargetId();
+          const Station* enterSt = enterTgt.empty() ? nullptr : findStation(enterTgt);
+          const float jumpCost = ship::kJumpFuelCost * jumpFuelCostK(enterTgt);
+          const bool fuelOk = ship::canJump(m_ship, jumpFuelCostK(enterTgt));
+          char fuelBuf[192];
+          std::snprintf(fuelBuf, sizeof(fuelBuf),
+                        uiRu("Enter: %s · −%.0f топл. (остаток %.0f)",
+                             "Enter: %s · −%.0f fuel (balance %.0f)"),
+                        enterSt ? enterSt->name.c_str() : "—",
+                        static_cast<double>(jumpCost), static_cast<double>(m_ship.fuel));
+          ImGui::TextColored(fuelOk ? ImVec4(0.75f, 0.85f, 0.95f, 1.0f)
+                                    : ImVec4(1.0f, 0.45f, 0.40f, 1.0f),
+                             "%s", fuelBuf);
+        }
       }
       // #313: в Zero-UI нет классических кнопок [C]/[K] — спектрометр и
       // Кодекс дублируем кнопками на пластине (те же тумблеры, что у клавиш).
@@ -632,6 +647,13 @@ void AppGL::drawContextualFlightHud() {
     // Danger zone: > -5.0 m/s (Red zone)
     const float dangBot = std::min(varioYBot, varioYZero + 11.0f * pps);
     dl->AddRectFilled(ImVec2(varioX - 3.0f, cautBot), ImVec2(varioX + 3.0f, dangBot), IM_COL32(239, 68, 68, l80));
+
+    // #315: границы зон подписаны (раньше были только тики 0/+10): те же
+    // пороги, что в LandingSystem (мягко <=2, жёстко <=5, дальше авария).
+    dl->AddText(ImVec2(varioX - 36.0f, safeBot - 7.0f), IM_COL32(148, 163, 184, l200), "-2");
+    dl->AddText(ImVec2(varioX - 36.0f, cautBot - 7.0f), IM_COL32(148, 163, 184, l200), "-5");
+    dl->AddText(ImVec2(varioX - 40.0f, varioYBot + 8.0f), IM_COL32(120, 140, 165, l200),
+                uiRu("мягко до -2 м/с · жёстко до -5", "soft to -2 m/s · hard to -5"));
 
     // Current vertical speed cursor & pointer
     const float curVV = m_landingTelem.verticalSpeedMs;
