@@ -228,18 +228,18 @@ int AppGL::run() {
   // профиль песочницы (тихо). Харнесс скриншотов сюда не заходит:
   // m_saveInteractive остаётся false, файлы профиля не читаются/не пишутся.
   m_saveInteractive = true;
+  // Честная загрузка (#310): фаза стартует ДО загрузок файлов, задача 0
+  // завершается после них. Карта Земли (5400x2700, ~200мс) раньше грузилась
+  // синхронно здесь, до первого кадра; теперь она — стадия в игровом цикле
+  // (см. m_coldBootStage ниже), чтобы экран загрузки успел показаться.
+  m_loadingScreen.startColdBoot();
   loadProfileNow(true);
   loadExpeditionFileNow();  // === Expedition === (v3.5.0): свой сейв арки.
   loadZettelkastenFileNow(); // === Zettelkasten === (v4.8.0): Второй мозг Егорки.
   loadMissionsFileNow(); // === MissionSystem === (Stage 7 / Roadmap #5)
   loadSpaceEventsFileNow(); // === SpaceEventsSystem === (v5.2.0)
   m_zettelkasten.refresh(m_visited, m_minBhDistance, m_journeyExported);
-  // === Loading Screen === (v5.0.8): холодный старт с логами квантовых систем
-  m_loadingScreen.startColdBoot();
-  // Предзагрузка реалистичной карты Земли 5400x2700 во время экрана загрузки для исключения 200мс фриза в полёте
-  if (m_sceneManager) {
-    m_sceneManager->bindEarthMap();
-  }
+  m_loadingScreen.completeTask(0);
   float lastTime = static_cast<float>(glfwGetTime());
   static float menuAngle = 0.0f;
 
@@ -293,14 +293,32 @@ int AppGL::run() {
       }
     }
 
-    // === Loading Screen & Transitions === (v5.0.8)
-    if (m_loadingScreen.isActive()) {
+    // === Loading Screen & Transitions === (v5.0.8, честная загрузка #310)
+    {
       GLFWwindow* win = m_window->getNativeWindow();
-      if (glfwGetKey(win, GLFW_KEY_SPACE) == GLFW_PRESS ||
+      const bool skipDown =
+          glfwGetKey(win, GLFW_KEY_SPACE) == GLFW_PRESS ||
           glfwGetKey(win, GLFW_KEY_ENTER) == GLFW_PRESS ||
           glfwGetKey(win, GLFW_KEY_KP_ENTER) == GLFW_PRESS ||
-          glfwGetKey(win, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
+          glfwGetKey(win, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+      // Edge-trigger: удерживаемый Space/Enter (например, листание пролога)
+      // не должен протекать в пропуск первого кадра загрузки.
+      if (m_loadingScreen.isActive() && skipDown && !m_prevLoadingSkipPressed) {
         m_loadingScreen.skip();
+      }
+      m_prevLoadingSkipPressed = skipDown;
+    }
+    // Стадии холодной загрузки (#310): кадр 1 показывает экран загрузки,
+    // со следующего кадра выполняем тяжёлую стадию карты Земли.
+    if (m_loadingScreen.phase() == LoadingPhase::ColdBoot) {
+      if (m_coldBootStage == 0) {
+        m_coldBootStage = 1;
+      } else if (m_coldBootStage == 1) {
+        if (m_sceneManager) {
+          m_sceneManager->bindEarthMap();
+        }
+        m_loadingScreen.completeTask(1);
+        m_coldBootStage = 2;
       }
     }
     m_loadingScreen.update(deltaTime);
@@ -468,6 +486,12 @@ int AppGL::run() {
         drawMenu();
       }
       if (m_loadingScreen.isActive()) {
+        // Первый кадр меню отрисован (фон + UI под экраном загрузки):
+        // задача прогрева холодной загрузки выполнена по-настоящему (#310).
+        if (m_loadingScreen.phase() == LoadingPhase::ColdBoot &&
+            !m_loadingScreen.taskDone(2)) {
+          m_loadingScreen.completeTask(2);
+        }
         m_loadingScreen.draw(static_cast<float>(menuFbW), static_cast<float>(menuFbH));
       }
 
@@ -795,6 +819,9 @@ int AppGL::run() {
         // текстур и компиляции шейдеров этого кадра проходят под уже
         // показанным экраном загрузки, а не застывшим кадром анимации.
         m_sceneManager->render(m_renderCam, fbWidth, fbHeight, currentTime);
+        // Прогрев первого кадра выполнен: честно завершаем работу загрузки
+        // (#310) — дальше update() досчитает короткий холд 100% или пропуск.
+        m_loadingScreen.completeWork();
         m_window->pollEvents();
         continue;
       }
@@ -4711,6 +4738,7 @@ void AppGL::startNewAdventure() {
   {
     const Station* firstSt = findStation(getActiveObjectiveStationId());
     m_loadingScreen.startNewGameWarp(firstSt ? firstSt->name : std::string());
+    m_loadingScreen.completeTask(0);  // экспедиция и стартовые контракты уже готовы выше
   }
 }
 
@@ -5221,7 +5249,8 @@ void AppGL::drawSlidesOverlay() {
   }
   if (m_slidesIntro && (advance || skip || videoDone || autoAdvance)) {
     // Пролог: Space/клик листают, Esc досматривает до конца; конец ==
-    // старт миссии (teleport в sol сам завершит главу «Дом»).
+    // старт миссии. Установка в sol НЕ завершает главу «Дом» (#311):
+    // игрок уже в Солнечной системе, главу закрывает его действие там.
     if (skip || m_slidesIdx + 1 >= static_cast<int>(m_slidesCurrent.size())) {
       m_expedition.introSeen = true;
       m_slidesOpen = false;
@@ -5234,7 +5263,7 @@ void AppGL::drawSlidesOverlay() {
         saveAdventureSlotNow(true);
       }
       invalidateVideoSlide();
-      teleportToStation("sol");
+      teleportToStation("sol", true, /*countExpeditionVisit=*/false);
       startEntryTransitionVideo();
       return;
     }
@@ -8293,7 +8322,8 @@ if (s_harnessPinFps) ImGui::GetIO().Framerate = 60.0f;
   drawWarpPanel();
 }
 
-void AppGL::teleportToStation(const std::string& id, bool stopJumpCine) {
+void AppGL::teleportToStation(const std::string& id, bool stopJumpCine,
+                              bool countExpeditionVisit) {
   if (id == "dock-dragon" || id == "dock-soyuz") {
     dockToHistoricShip(id);
     return;
@@ -8331,7 +8361,12 @@ void AppGL::teleportToStation(const std::string& id, bool stopJumpCine) {
   // === Expedition === (v3.5.0): посещение цели текущей главы прокручивает
   // сюжет; в прологе свои слайды — главы озвучиваем только после него.
   // v4.1: the same helper runs for dock-based objectives (fleet interlude).
-  advanceExpedition(id);
+  // #311: внутренняя установка игрока в конце пролога (countExpeditionVisit=
+  // false) главу 1 «Дом» не завершает — её закрывает реальное действие
+  // игрока (стыковка со станцией sol или явный переход на sol по карте).
+  if (countExpeditionVisit) {
+    advanceExpedition(id);
+  }
 
   // === Science & Radio Chatter === (v4.6.0): сюжетные радиопереговоры на мостике
   checkBridgeCommsTriggers(id);

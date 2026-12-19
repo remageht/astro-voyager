@@ -13,10 +13,10 @@ const std::vector<ExpeditionChapter>& expeditionChapters() {
     c.push_back(ExpeditionChapter{"earth", "sol",
                                   "Глава 1 · Дом",
                                   "Chapter 1 · Home",
-                                  "Прибыть в Солнечную систему и осмотреть "
-                                  "Землю (станция Solar System).",
-                                  "Reach the Solar System and see the Earth "
-                                  "(Solar System station).",
+                                  "Прибыть в Солнечную систему и "
+                                  "состыковаться со станцией Solar System.",
+                                  "Reach the Solar System and dock with "
+                                  "the Solar System station.",
                                   0});
     // v4.1: интерлюдия на орбите Земли. Завершается стыковкой с любым из
     // двух исторических кораблей - Dragon или «Союзом-МС» (цели через '|').

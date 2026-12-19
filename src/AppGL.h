@@ -139,7 +139,10 @@ class AppGL {
   void loadMissionsFileNow();
   // v3.8.0: stopJumpCine=false — только для телепорта Бурста в jump-катсцене
   // (внутренний вызов не должен убивать собственный прыжок).
-  void teleportToStation(const std::string& id, bool stopJumpCine = true);
+  // countExpeditionVisit=false: установка игрока без сюжетного визита
+  // (конец пролога в sol, #311 — глава 1 не завершается сама собой).
+  void teleportToStation(const std::string& id, bool stopJumpCine = true,
+                         bool countExpeditionVisit = true);
   // === Expedition === (v3.5.0): сюжетная арка + вводные слайды.
   void drawSlidesOverlay();
   void drawExpeditionHud();
@@ -788,6 +791,8 @@ class AppGL {
   bool m_prevXPressed = false;
   bool m_prevJumpPressed = false;  // Enter: прыжок к цели экспедиции (updateWarp)
   int m_loadingGateFrames = 0;     // кадры-гейт экрана загрузки до тяжёлого первого рендера сцены
+  bool m_prevLoadingSkipPressed = false;  // edge-trigger пропуска загрузки (№310)
+  int m_coldBootStage = 0;         // стадии холодной загрузки в run(): 0 ждёт 1-й кадр, 1 bindEarthMap, 2 готово
   bool m_prevLBracketPressed = false;
   bool m_prevRBracketPressed = false;
   float m_warpShakePhase = 0.0f;

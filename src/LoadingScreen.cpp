@@ -56,36 +56,93 @@ void LoadingScreen::pickRandomQuote() {
   m_quoteAuthor = kQuotes[idx].author;
 }
 
-void LoadingScreen::startColdBoot() {
-  m_phase = LoadingPhase::ColdBoot;
-  m_timer = 0.0f;
-  m_duration = 2.2f;
+void LoadingScreen::beginPhase(LoadingPhase phase) {
+  m_phase = phase;
   m_progress = 0.0f;
+  m_doneTimer = 0.0f;
   m_justFinished = false;
+  m_wasSkipped = false;
+  m_skipRequested = false;
   m_reticleAngle = 0.0f;
   m_pulseTimer = 0.0f;
+  m_tasks.clear();
+}
+
+int LoadingScreen::addTask(const std::string& label, float weight) {
+  if (m_phase == LoadingPhase::None) return -1;
+  LoadingTask task;
+  task.label = label;
+  task.weight = weight > 0.001f ? weight : 1.0f;
+  m_tasks.push_back(task);
+  recomputeProgress();
+  return static_cast<int>(m_tasks.size()) - 1;
+}
+
+void LoadingScreen::setTaskProgress(int index, float fraction) {
+  if (index < 0 || index >= static_cast<int>(m_tasks.size())) return;
+  LoadingTask& task = m_tasks[static_cast<size_t>(index)];
+  task.progress = std::clamp(fraction, 0.0f, 1.0f);
+  if (task.progress >= 1.0f) task.done = true;
+  recomputeProgress();
+}
+
+void LoadingScreen::completeTask(int index) { setTaskProgress(index, 1.0f); }
+
+void LoadingScreen::completeWork() {
+  for (size_t i = 0; i < m_tasks.size(); ++i) {
+    m_tasks[i].progress = 1.0f;
+    m_tasks[i].done = true;
+  }
+  recomputeProgress();
+}
+
+bool LoadingScreen::taskDone(int index) const {
+  if (index < 0 || index >= static_cast<int>(m_tasks.size())) return false;
+  return m_tasks[static_cast<size_t>(index)].done;
+}
+
+bool LoadingScreen::workComplete() const {
+  if (m_tasks.empty()) return false;
+  for (const auto& task : m_tasks) {
+    if (!task.done) return false;
+  }
+  return true;
+}
+
+void LoadingScreen::recomputeProgress() {
+  float totalWeight = 0.0f;
+  float doneWeight = 0.0f;
+  for (const auto& task : m_tasks) {
+    totalWeight += task.weight;
+    doneWeight += task.weight * std::clamp(task.progress, 0.0f, 1.0f);
+  }
+  m_progress = totalWeight > 0.001f ? std::clamp(doneWeight / totalWeight, 0.0f, 1.0f) : 0.0f;
+}
+
+void LoadingScreen::finishPhase(bool skipped) {
+  m_phase = LoadingPhase::None;
+  m_justFinished = true;
+  m_wasSkipped = skipped;
+  m_progress = 1.0f;
+}
+
+void LoadingScreen::startColdBoot() {
+  beginPhase(LoadingPhase::ColdBoot);
 
   m_title = "ASTRO-VOYAGER // ИНИЦИАЛИЗАЦИЯ БОРТОВЫХ СИСТЕМ";
   m_subtitle = "КАЛИБРОВКА КВАНТОВОГО ЯДРА И ГРАВИТАЦИОННОЙ МАТРИЦЫ КЕРРА";
 
-  m_telemetrySteps.clear();
-  m_telemetrySteps.push_back({0.10f, "[ OK ] ТЕНЗОР КРИВИЗНЫ РИМАНА: МЕТРИКА КЕРРА a/M = 0.95"});
-  m_telemetrySteps.push_back({0.30f, "[ OK ] АСТРОНОМИЧЕСКИЙ РЕЕСТР: 22 НЕБЕСНЫХ ТЕЛА И СТАНЦИИ"});
-  m_telemetrySteps.push_back({0.50f, "[ OK ] ПОСАДОЧНЫЙ ВЫСОТОМЕР: ЛАЗЕРНАЯ ТОПОЛОГИЯ 16 РУМБОВ"});
-  m_telemetrySteps.push_back({0.70f, "[ OK ] СИСТЕМА СВЯЗИ ЭКИПАЖА: МИА САТО, ЕЛЕНА РОСТОВА, ЕГОРКА"});
-  m_telemetrySteps.push_back({0.90f, "[ OK ] ПУЗЫРЬ АЛЬКУБЬЕРРЕ: ВАРП-ПРИВОД ГОТОВ К МАКСИМАЛЬНОЙ ТЯГЕ"});
+  // Задачи соответствуют реальным стадиям AppGL::run(): загрузка файлов
+  // профиля, карта Земли (стадийно в игровом цикле), первый кадр меню.
+  addTask("ПРОФИЛЬ, ЭКСПЕДИЦИЯ, МИССИИ И СОБЫТИЯ", 1.0f);
+  addTask("КАРТА ЗЕМЛИ 5400x2700", 3.0f);
+  addTask("МЕНЮ И ШЕЙДЕРЫ: ПЕРВЫЙ КАДР", 1.0f);
 
   pickRandomQuote();
 }
 
 void LoadingScreen::startNewGameWarp(const std::string& directive) {
-  m_phase = LoadingPhase::NewGameWarp;
-  m_timer = 0.0f;
-  m_duration = 2.4f;
-  m_progress = 0.0f;
-  m_justFinished = false;
-  m_reticleAngle = 0.0f;
-  m_pulseTimer = 0.0f;
+  beginPhase(LoadingPhase::NewGameWarp);
 
   m_title = "ГИПЕРПРОСТРАНСТВЕННЫЙ ПЕРЕХОД // ВХОД В ЧЕРВОВОТИНУ";
   if (!directive.empty()) {
@@ -94,23 +151,16 @@ void LoadingScreen::startNewGameWarp(const std::string& directive) {
     m_subtitle = "КУРС: ТОЧКА ЛАГРАНЖА L1 // СВЕРХМАССИВНАЯ ЧЁРНАЯ ДЫРА ГАРГАНТЮА";
   }
 
-  m_telemetrySteps.clear();
-  m_telemetrySteps.push_back({0.15f, "[ WARP ] ДЕФОРМАЦИЯ ПРОСТРАНСТВА-ВРЕМЕНИ: РЕЛЯТИВИСТСКИЙ РАЗГОН"});
-  m_telemetrySteps.push_back({0.45f, "[ WARP ] ГОРЛОВИНА ЧЕРВОВОТИНЫ: СТАБИЛИЗАЦИЯ ЭКЗОТИЧЕСКОЙ МАТЕРИЕЙ"});
-  m_telemetrySteps.push_back({0.75f, "[ WARP ] СМЕЩЕНИЕ ЧЕРЕНКОВА: ФОТОННАЯ ВСПЫШКА ГОРИЗОНТА"});
-  m_telemetrySteps.push_back({0.92f, "[ WARP ] ВЫХОД ИЗ ПОДПРОСТРАНСТВА В СЕКТОРЕ НАЗНАЧЕНИЯ"});
+  // Маршрут/экспедиция готовы к моменту вызова (AppGL завершает задачу 0),
+  // тяжёлая работа — прогрев первого кадра сцены в гейте загрузки.
+  addTask("МАРШРУТ И ДИРЕКТИВА ЭКСПЕДИЦИИ", 1.0f);
+  addTask("СЦЕНА И ШЕЙДЕРЫ: ПРОГРЕВ ПЕРВОГО КАДРА", 4.0f);
 
   pickRandomQuote();
 }
 
 void LoadingScreen::startContinueWarp(const std::string& destination) {
-  m_phase = LoadingPhase::ContinueWarp;
-  m_timer = 0.0f;
-  m_duration = 1.6f;
-  m_progress = 0.0f;
-  m_justFinished = false;
-  m_reticleAngle = 0.0f;
-  m_pulseTimer = 0.0f;
+  beginPhase(LoadingPhase::ContinueWarp);
 
   m_title = "СИНХРОНИЗАЦИЯ ТЕЛЕМЕТРИИ СУДНА СМК-01";
   if (!destination.empty()) {
@@ -119,10 +169,8 @@ void LoadingScreen::startContinueWarp(const std::string& destination) {
     m_subtitle = "ВОССТАНОВЛЕНИЕ ОРБИТАЛЬНОГО ВЕКТОРА И ПОЛЕТНЫХ ЛОГОВ";
   }
 
-  m_telemetrySteps.clear();
-  m_telemetrySteps.push_back({0.20f, "[ SYNC ] БОРТОВОЙ ЖУРНАЛ И СОСТОЯНИЕ РЕСУРСОВ: ЗАГРУЖЕНО"});
-  m_telemetrySteps.push_back({0.55f, "[ SYNC ] ТОПОЛОГИЯ СЕКТОРА И СТАТУС ДИРЕКТИВ: СИНХРОНИЗИРОВАНО"});
-  m_telemetrySteps.push_back({0.85f, "[ SYNC ] ГОТОВНОСТЬ СИСТЕМ УПРАВЛЕНИЯ К ПОЛЁТУ: 100%"});
+  addTask("СТАНЦИЯ НАЗНАЧЕНИЯ И ПРОФИЛЬ", 1.0f);
+  addTask("СЦЕНА И ШЕЙДЕРЫ: ПРОГРЕВ ПЕРВОГО КАДРА", 4.0f);
 
   pickRandomQuote();
 }
@@ -130,29 +178,37 @@ void LoadingScreen::startContinueWarp(const std::string& destination) {
 void LoadingScreen::update(float dt) {
   if (m_phase == LoadingPhase::None) return;
 
-  m_timer += dt;
+  // Время двигает только анимацию ретикула/пульса, не прогресс: прогресс
+  // меняется лишь завершением реальных задач приложения.
   m_reticleAngle += dt * 1.8f;
   m_pulseTimer += dt;
+  recomputeProgress();
 
-  if (m_duration > 0.001f) {
-    m_progress = std::clamp(m_timer / m_duration, 0.0f, 1.0f);
-  } else {
-    m_progress = 1.0f;
+  if (!workComplete()) {
+    m_doneTimer = 0.0f;
+    return;
   }
-
-  if (m_timer >= m_duration) {
-    m_phase = LoadingPhase::None;
-    m_justFinished = true;
-    m_progress = 1.0f;
+  m_progress = 1.0f;
+  if (m_skipRequested) {
+    finishPhase(true);
+    return;
+  }
+  m_doneTimer += dt;
+  if (m_doneTimer >= kFinishHoldSec) {
+    finishPhase(false);
   }
 }
 
-void LoadingScreen::skip() {
-  if (m_phase != LoadingPhase::None) {
-    m_progress = 1.0f;
-    m_phase = LoadingPhase::None;
-    m_justFinished = true;
+bool LoadingScreen::skip() {
+  if (m_phase == LoadingPhase::None) return false;
+  if (!workComplete()) {
+    // Реальная работа не отменяется: запоминаем запрос и закрываем фазу,
+    // как только задачи будут готовы (update -> finishPhase(true)).
+    m_skipRequested = true;
+    return false;
   }
+  finishPhase(true);
+  return true;
 }
 
 void LoadingScreen::draw(float screenW, float screenH) {
@@ -292,15 +348,27 @@ void LoadingScreen::draw(float screenW, float screenH) {
   dl->AddText(ImVec2(barX + barW + 12.0f, barY - 2.0f),
               IM_COL32(130, 210, 255, 240), pctBuf);
 
-  // 6. Пошаговые логи телеметрии
+  // 6. Реальные задачи загрузки: готовые — зелёным, текущая — синим.
+  // Строка появляется только когда её работа действительно выполнена,
+  // а не по порогу таймера.
   float logY = barY + 30.0f;
-  for (const auto& step : m_telemetrySteps) {
-    if (m_progress >= step.first) {
-      ImVec2 lSize = ImGui::CalcTextSize(step.second.c_str());
-      dl->AddText(ImVec2(cx - lSize.x * 0.5f, logY),
-                  IM_COL32(100, 220, 160, 220), step.second.c_str());
-      logY += 18.0f;
+  bool currentShown = false;
+  for (const auto& task : m_tasks) {
+    std::string line;
+    ImU32 col = 0;
+    if (task.done) {
+      line = "[ OK ] " + task.label;
+      col = IM_COL32(100, 220, 160, 220);
+    } else if (!currentShown) {
+      line = "[ .. ] " + task.label;
+      col = IM_COL32(120, 190, 255, 210);
+      currentShown = true;
+    } else {
+      continue;
     }
+    ImVec2 lSize = ImGui::CalcTextSize(line.c_str());
+    dl->AddText(ImVec2(cx - lSize.x * 0.5f, logY), col, line.c_str());
+    logY += 18.0f;
   }
 
   // 7. Нижний блок: цитата и подсказка по пропуску
@@ -318,8 +386,11 @@ void LoadingScreen::draw(float screenW, float screenH) {
     }
   }
 
-  // Подсказка мгновенного пропуска
-  const char* skipHint = "[ ПРОБЕЛ / ENTER / ESC ] — ПРОПУСТИТЬ ЗАГРУЗКУ";
+  // Подсказка пропуска честна только после готовности работы: до этого
+  // экран нельзя «пропустить» мимо незавершённой загрузки.
+  const char* skipHint = workComplete()
+                             ? "[ ПРОБЕЛ / ENTER / ESC ] — ПРОПУСТИТЬ ЗАГРУЗКУ"
+                             : "ИДЁТ ПОДГОТОВКА СИСТЕМ...";
   ImVec2 skipSize = ImGui::CalcTextSize(skipHint);
   dl->AddText(ImVec2(cx - skipSize.x * 0.5f, screenH - 32.0f),
               IM_COL32(110, 145, 180, 150), skipHint);

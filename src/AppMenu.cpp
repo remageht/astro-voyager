@@ -1066,6 +1066,7 @@ void AppGL::startEntryTransitionVideo() {
     // кадр полёта показывал статичную картинку на время компиляции сцены).
     m_loadingScreen.startContinueWarp(m_entryTargetLabel);
     startEntryFlight();
+    m_loadingScreen.completeTask(0);  // станция назначения и точка входа выставлены
   }
 }
 
@@ -1080,6 +1081,7 @@ void AppGL::stopEntryTransitionVideo() {
   // После видеоперехода первый игровой кадр компилирует сцену — экран
   // загрузки показывает прогресс вместо застывшего последнего кадра видео.
   m_loadingScreen.startContinueWarp(m_entryTargetLabel);
+  m_loadingScreen.completeTask(0);  // станция назначения задана ещё в начале видеоперехода
 }
 
 void AppGL::drawEntryVideoOverlay(float screenW, float screenH) {
