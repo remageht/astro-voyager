@@ -2165,6 +2165,54 @@ int AppGL::capturePlaythroughCheck(const std::string& outDir) {
 
   // Старт: sol, профиль не трогаем (харнесс), трекер с нуля.
   std::cout << "[playthrough] setup ctor done" << std::endl;
+
+  // 0) СВЕЖИЙ ПРОФИЛЬ (#322): меню → Новая экспедиция → пролог → первый полёт.
+  {
+    app.m_inMenu = true;
+    const bool freshState = !app.m_hasStartedFlight && !app.m_expedition.introSeen &&
+                            app.m_visited.size() <= 1;
+    const bool savesExist = saveFileExists(saveFilePath(SaveMode::Sandbox)) ||
+                            saveFileExists(saveFilePath(SaveMode::Adventure));
+    std::cout << "[playthrough] freshState=" << (freshState ? 1 : 0)
+              << " savesExist=" << (savesExist ? 1 : 0)
+              << " (fresh CTA variant requires state && !saves)" << std::endl;
+    for (int frame = 0; frame < 3; ++frame) {
+      app.renderMenuBackdrop(fbWidth, fbHeight, 12.0);
+      ImGui_ImplOpenGL3_NewFrame();
+      ImGui_ImplGlfw_NewFrame();
+      ImGui::NewFrame();
+      app.drawMenu();
+      ImGui::Render();
+      ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+      app.m_window->swapBuffers();
+      app.m_window->pollEvents();
+    }
+    saveFrame("fresh_menu.png");
+    app.startNewAdventure();
+    step("NEW EXPEDITION opens prologue", app.m_slidesOpen && app.m_slidesIntro);
+    // Пролог в плеер-раскладке: Space событиями ImGui; первое нажатие
+    // дочитывает печатающийся текст, второе листает дальше.
+    const bool wasPinned = s_harnessPinFps;
+    s_harnessPinFps = false;
+    ImGuiIO& io = ImGui::GetIO();
+    int guard = 0;
+    while (app.m_slidesOpen && guard++ < 200) {
+      io.AddKeyEvent(ImGuiKey_Space, true);
+      renderFrames(1);
+      io.AddKeyEvent(ImGuiKey_Space, false);
+      renderFrames(1);
+    }
+    s_harnessPinFps = wasPinned;
+    step("PROLOGUE advanced to first flight", !app.m_slidesOpen && app.m_expedition.introSeen);
+    const Station* curAfter = app.m_sceneManager->getCurrentStation();
+    const bool entryStarted = app.m_entryFlightActive || app.m_entryVideoSeq.isActive() ||
+                              app.m_loadingScreen.isActive();
+    step("entry sequence starts at sol", curAfter && curAfter->id == "sol" && entryStarted);
+    renderFrames(2);
+    saveFrame("fresh_entry.png");
+    app.m_inMenu = false;
+  }
+
   app.m_inMenu = false;  // игрок в полёте (подсказки updateShip только вне меню)
   app.m_firstHour.reset();
   app.m_sceneManager->teleportTo("sol", app.m_camera);
@@ -2274,6 +2322,20 @@ int AppGL::capturePlaythroughCheck(const std::string& outDir) {
   renderFrames(2);
   saveFrame("playthrough_warp.png");
 
+  // Варп-прибытие в sol завершает главу 1 и открывает сюжетный слайд —
+  // игрок закрывает его Space (как в прологе), потом идёт к колонии.
+  if (app.m_slidesOpen) {
+    ImGuiIO& io2 = ImGui::GetIO();
+    int guard2 = 0;
+    while (app.m_slidesOpen && guard2++ < 40) {
+      io2.AddKeyEvent(ImGuiKey_Space, true);
+      renderFrames(1);
+      io2.AddKeyEvent(ImGuiKey_Space, false);
+      renderFrames(1);
+    }
+    step("chapter slide after warp arrival dismissed", !app.m_slidesOpen);
+  }
+
   // 6) КОЛОНИЯ: телепорт к сайту sol-системы, подсказка тем же updateShip,
   // основание тем же foundColony, что клавиша C.
   app.m_sceneManager->teleportTo("sol", app.m_camera);
@@ -2293,7 +2355,14 @@ int AppGL::capturePlaythroughCheck(const std::string& outDir) {
       const double ddz = app.m_camera.position.z - site->pos.z;
       std::cout << "[playthrough] colony hintId='" << app.m_colonyHintId << "' want='"
                 << site->id << "' dist=" << std::sqrt(ddx * ddx + ddy * ddy + ddz * ddz)
-                << " radius=" << site->radius << " stationId=" << site->stationId << std::endl;
+                << " radius=" << site->radius << " stationId=" << site->stationId
+                << " inMenu=" << app.m_inMenu << " slides=" << app.m_slidesOpen
+                << " jumpCine=" << app.m_jumpCine << " captureAnim=" << app.m_captureAnim
+                << " entryFlight=" << app.m_entryFlightActive
+                << " curSt=" << (app.m_sceneManager->getCurrentStation()
+                                    ? app.m_sceneManager->getCurrentStation()->id
+                                    : std::string("null"))
+                << std::endl;
     }
     step("colony hint set near site", app.m_colonyHintId == site->id);
     const bool founded = app.foundColony(site->id);

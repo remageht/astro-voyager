@@ -1402,11 +1402,20 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
                               IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 80));
 
   const Station* curSt = m_sceneManager->getCurrentStation();
+  // #322: свежий профиль (нет ни одного сейва, экспедиция не начата) —
+  // «Продолжить · последнее сохранение» было бы ложью и уводило в песочницу
+  // мимо пролога. Primary-кнопка честно становится стартом экспедиции.
+  const bool freshProfile = !m_hasStartedFlight && !m_expedition.introSeen &&
+                            m_visited.size() <= 1 &&
+                            !saveFileExists(saveFilePath(SaveMode::Sandbox)) &&
+                            !saveFileExists(saveFilePath(SaveMode::Adventure));
   const std::string contSubtitle =
-      curSt ? (curSt->name + uiRu(" · последнее сохранение", " · last save"))
-            : uiRu("Нет сохранения", "No save");
-  const char* contLabel = m_hasStartedFlight ? uiRu("Вернуться к штурвалу", "Resume flight")
-                                             : uiRu("Продолжить", "Continue");
+      freshProfile ? std::string(uiRu("Новая сюжетная кампания", "New story campaign"))
+      : curSt ? (curSt->name + uiRu(" · последнее сохранение", " · last save"))
+              : uiRu("Нет сохранения", "No save");
+  const char* contLabel = freshProfile ? uiRu("Начать экспедицию", "Start expedition")
+                      : m_hasStartedFlight ? uiRu("Вернуться к штурвалу", "Resume flight")
+                                           : uiRu("Продолжить", "Continue");
 
   float y = compact ? 26.0f : 46.0f;
 
@@ -1460,11 +1469,17 @@ void AppGL::drawMainMenuHero(float screenW, float screenH) {
   const ImVec2 ctaSize(contentW, compact ? 56.0f : 72.0f);
   int ctaHoverKind = 0;
   if (drawMenuAction(contLabel, ctaSize, true, contSubtitle.c_str(), &ctaHoverKind)) {
-    if (!m_hasStartedFlight) {
-      m_audio.playWarpReadyChime();
+    if (freshProfile) {
+      m_audio.playJump();
       m_hasStartedFlight = true;
+      startNewAdventure();
+    } else {
+      if (!m_hasStartedFlight) {
+        m_audio.playWarpReadyChime();
+        m_hasStartedFlight = true;
+      }
+      requestCloseMenu();
     }
-    requestCloseMenu();
   }
   recordActionHover(ctaHoverKind);
   y += ctaSize.y + (compact ? 14.0f : 26.0f);

@@ -5642,14 +5642,14 @@ void AppGL::drawSlidesOverlay() {
       if (m_slideAutoPlay && !hasVideo) {
         double rem = std::max(0.0, readingDuration - timeSinceDone);
         snprintf(hintBuf, sizeof(hintBuf), "%s  |  %s [%.1fs] (%s)",
-                 m_slidesIntro ? uiRu("Пробел - далее, Esc - пропуск", "Space - next, Esc - skip")
+                 m_slidesIntro ? uiRu("Пробел - далее (ещё раз - следующий), Esc - пропуск", "Space - next (again - next slide), Esc - skip")
                                : uiRu("Пробел - продолжить", "Space - continue"),
                  uiRu("Автопрокрутка: ВКЛ", "Auto-advance: ON"),
                  textDone ? rem : readingDuration,
                  uiRu("Tab: пауза", "Tab: pause"));
       } else if (!hasVideo) {
         snprintf(hintBuf, sizeof(hintBuf), "%s  |  %s (%s)",
-                 m_slidesIntro ? uiRu("Пробел - далее, Esc - пропуск", "Space - next, Esc - skip")
+                 m_slidesIntro ? uiRu("Пробел - далее (ещё раз - следующий), Esc - пропуск", "Space - next (again - next slide), Esc - skip")
                                : uiRu("Пробел - продолжить", "Space - continue"),
                  uiRu("Автопрокрутка: ПАУЗА", "Auto-advance: PAUSED"),
                  uiRu("Tab: вкл", "Tab: resume"));
