@@ -894,6 +894,7 @@ class AppGL {
   float m_orbitAngle = 0.0f;  // rad, накапливается каждый кадр
   void updateOrbit(float deltaTime);  // вызывать в processInput до WASD
   void drawPhotoPopup();              // вызывать в drawImGui при m_photoMode
+  void drawHiddenUiEdgeHint();        // краевая кнопка возврата UI при hideUI (#320)
 
   // === Orbital Cruise (v5.3.0 Alpha): кеплерово курсирование по орбите планет и звёзд (клавиша R)
   bool m_orbitCruiseActive = false;

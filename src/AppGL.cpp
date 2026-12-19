@@ -874,6 +874,7 @@ int AppGL::run() {
       if (m_photoMode) {
         drawPhotoPopup();
       }
+      drawHiddenUiEdgeHint();  // #320: возврат UI краевой кнопкой при hideUI
       if (m_helpOverlay) {
         drawHelpOverlay();
       }
@@ -3051,6 +3052,28 @@ void AppGL::checkZettelDetectiveEvents() {
   }
 }
 
+void AppGL::drawHiddenUiEdgeHint() {
+  // #320: при hideUI (H) раньше не было ни одного видимого способа вернуть
+  // интерфейс, кроме самой клавиши H. Крошечная краевая кнопка в углу —
+  // видна всегда, когда UI скрыт (в фоторежиме выход — кнопка попапа ниже).
+  if (!m_hideUI || m_photoMode) return;
+  const ImVec2 disp = ImGui::GetIO().DisplaySize;
+  if (disp.x <= 0.0f || disp.y <= 0.0f) return;
+  ImGui::SetNextWindowPos(ImVec2(disp.x - 10.0f, disp.y - 10.0f),
+                          ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+  ImGui::SetNextWindowBgAlpha(0.75f);
+  const ImGuiWindowFlags flags =
+      ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+      ImGuiWindowFlags_AlwaysAutoResize;
+  if (ImGui::Begin("##HiddenUiEdge", nullptr, flags)) {
+    if (ImGui::Button(uiRu("Показать UI (H)", "Show UI (H)"))) {
+      m_hideUI = false;
+    }
+  }
+  ImGui::End();
+}
+
 void AppGL::drawPhotoPopup() {
   drawPhotoDirectorOverlay();
 
@@ -3117,6 +3140,11 @@ void AppGL::drawPhotoPopup() {
     if (!m_lastScreenshotStatus.empty()) {
       ImGui::TextColored(ImVec4(0.6f, 0.6f, 0.6f, 1.0f), "%s",
                          m_lastScreenshotStatus.c_str());
+    }
+    // #320: видимый выход из фоторежима (раньше — только клавиша F8).
+    if (ImGui::Button(uiRu("Выйти из фото (F8)", "Exit photo (F8)"))) {
+      m_photoMode = false;
+      m_hideUI = false;
     }
     ImGui::TextColored(ImVec4(0.5f, 0.5f, 0.5f, 1.0f), "%s",
                        uiRu("O - орбита, H - скрыть UI, Esc - меню",
@@ -7407,7 +7435,9 @@ void AppGL::drawCenterReticleHud() {
   drawBar(ImVec2(ctr.x + 70.0f, ctr.y + 16.0f), fu, fuCol, "FUEL");
   // Emergency pulse
   if (sh < 0.2f || fu < 0.2f) {
-    float a = 0.5f + 0.5f * std::sin(static_cast<float>(glfwGetTime() * 8.0));
+    // #320: под харнессом фаза зафиксирована (иначе refs warp_panel плавают).
+    const float pulseT = s_harnessPinFps ? 0.0f : static_cast<float>(glfwGetTime() * 8.0);
+    float a = 0.5f + 0.5f * std::sin(pulseT);
     ImU32 pulse = IM_COL32(239, 68, 68, static_cast<int>(255 * a));
     dl->AddRect(ImVec2(ctr.x + 62.0f, ctr.y - 27.0f), ImVec2(ctr.x + 168.0f, ctr.y + 29.0f),
                 pulse, 4.0f, 0, 1.5f);
@@ -9003,8 +9033,10 @@ void AppGL::updateShip(float deltaTime) {
 // Нижний левый HUD: полосы топлива (оранжевая) и щитов (синяя) + нотисы.
 void AppGL::drawShipHud() {
   ImGuiIO& io = ImGui::GetIO();
-  ImGui::SetNextWindowPos(ImVec2(12.0f, io.DisplaySize.y - 112.0f),
-                          ImGuiCond_Always);
+  // #320: якорь по НИЗУ экрана (pivot 0,1): раньше верх окна на disp.y-112
+  // уносил нижние строки (кнопки верфи/отстыковки, статус шасси) за экран.
+  ImGui::SetNextWindowPos(ImVec2(12.0f, io.DisplaySize.y - 12.0f),
+                          ImGuiCond_Always, ImVec2(0.0f, 1.0f));
   ImGui::SetNextWindowBgAlpha(0.95f);  // UI/UX: elevated WCAG AAA #05080E 95pct
   if (ImGui::Begin("##shipHud", nullptr,
                    ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
@@ -9129,6 +9161,14 @@ void AppGL::drawShipHud() {
     } else if (m_ship.isDocked) {
       ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.5f, 1.0f), "%s",
                          uiRu("[ СОСТЫКОВАНО С ВЕРФЬЮ ]", "[ DOCKED AT SHIPYARD ]"));
+    }
+    // #320: отстыковка кнопкой вне верфи (тот же вызов, что клавиша K в доке).
+    // Отдельной строкой ВЫШЕ кнопки верфи: на той же строке её перекрывает
+    // транспортная панель по центру низа.
+    if (m_ship.isDocked) {
+      if (ImGui::SmallButton(uiRu("[K] Отстыковка", "[K] Undock"))) {
+        startUndockSequence();
+      }
     }
     if (ImGui::SmallButton(uiRu("Верфь / Shipyard [K]", "Shipyard [K]"))) {
       toggleShipyard();

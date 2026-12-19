@@ -2044,6 +2044,75 @@ int AppGL::captureAllScreenshots(const std::string& outDir, bool diskOn) {
   }
   app.m_ship.isDocked = false;
 
+  // === Hidden UI edge (#320): hideUI без фоторежима — краевая кнопка возврата ===
+  app.m_sceneManager->teleportTo("sgra", app.m_camera);
+  app.m_hideUI = true;
+  app.m_photoMode = false;
+  for (int frame = 0; frame < 3; ++frame) {
+    app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    app.drawImGui();
+    app.drawHiddenUiEdgeHint();
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    app.m_window->swapBuffers();
+    app.m_window->pollEvents();
+  }
+  std::string hiddenFile = outDir + "/hidden_ui.png";
+  if (app.saveScreenshot(hiddenFile)) {
+    std::cout << "Captured screenshot: " << hiddenFile << "\n";
+  }
+  app.m_hideUI = false;
+
+  // === Photo exit (#320): фото-попап с кнопкой «Выйти из фото (F8)» ===
+  app.m_photoMode = true;
+  app.m_hideUI = true;
+  for (int frame = 0; frame < 3; ++frame) {
+    app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    app.drawPhotoPopup();
+    app.drawHiddenUiEdgeHint();
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    app.m_window->swapBuffers();
+    app.m_window->pollEvents();
+  }
+  std::string photoFile = outDir + "/photo_exit.png";
+  if (app.saveScreenshot(photoFile)) {
+    std::cout << "Captured screenshot: " << photoFile << "\n";
+  }
+  app.m_photoMode = false;
+  app.m_hideUI = false;
+
+  // === Classic undock (#320): docked, верфь закрыта — кнопка в ship HUD ===
+  app.m_zeroUiMode = false;
+  app.m_sceneManager->teleportTo("sol", app.m_camera);
+  app.m_ship.isDocked = true;
+  app.m_ship.dockedStationId = "dock-station";
+  app.m_shipyardOpen = false;
+  for (int frame = 0; frame < 3; ++frame) {
+    app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    app.drawImGui();
+    app.drawWorldLabels();
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    app.m_window->swapBuffers();
+    app.m_window->pollEvents();
+  }
+  std::string dockedClassicFile = outDir + "/docked_classic.png";
+  if (app.saveScreenshot(dockedClassicFile)) {
+    std::cout << "Captured screenshot: " << dockedClassicFile << "\n";
+  }
+  app.m_zeroUiMode = true;
+  app.m_ship.isDocked = false;
+
   return 0;
 }
 
