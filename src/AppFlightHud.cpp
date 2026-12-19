@@ -230,6 +230,9 @@ void AppGL::updateDynamicHudAlphas(float dt) {
   if (m_landingTelem.isLanded || (m_landingTelem.radarAltM > 0.0f && m_landingTelem.radarAltM < 80000.0f) || m_orbitCruiseActive) {
     nearAction = true;
   }
+  if (!m_colonyHintId.empty()) {
+    nearAction = true;  // мир-кандидат рядом: покажем основание колонии (#313)
+  }
 
   if (nearAction) {
     m_hudActionAlpha = std::min(1.0f, m_hudActionAlpha + dt * 4.0f);
@@ -453,7 +456,7 @@ void AppGL::drawContextualFlightHud() {
       }
     }
 
-    if (nearDock || m_landingTelem.isLanded ||
+    if (nearDock || !m_colonyHintId.empty() || m_landingTelem.isLanded ||
         (m_landingTelem.radarAltM > 0.0f && m_landingTelem.radarAltM < 80000.0f) ||
         m_orbitCruiseActive) {
       ImGui::SetNextWindowPos(ImVec2(ctr.x, ctr.y + 60.0f), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
@@ -468,7 +471,20 @@ void AppGL::drawContextualFlightHud() {
                                ImGuiWindowFlags_AlwaysAutoResize;
 
       if (ImGui::Begin("##ContextualAction", nullptr, flags)) {
-        if (nearDock) {
+        if (!m_colonyHintId.empty()) {
+          // #313: в Zero-UI раньше не было видно действия колонии (подсказка
+          // [C] жила только в классическом drawShipHud). Та же логика, что у
+          // клавиши C у мира-кандидата; foundColony сам проверяет близость.
+          ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.10f, 0.55f, 0.45f, 0.95f));
+          std::string colonyLabel = uiRu("[C] Основать колонию:", "[C] Found colony:");
+          colonyLabel += " " + m_colonyHint;
+          if (ImGui::Button(colonyLabel.c_str())) {
+            m_selectedColony = m_colonyHintId;
+            foundColony(m_selectedColony);
+            m_coloniesOpen = true;
+          }
+          ImGui::PopStyleColor();
+        } else if (nearDock) {
           ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.45f, 0.85f, 0.95f));
           if (ImGui::Button(uiRu("[E] СТЫКОВКА СО СТАНЦИЕЙ", "[E] DOCK WITH STATION"))) {
             startDockSequence(nearDockId);
@@ -536,6 +552,15 @@ void AppGL::drawContextualFlightHud() {
         ImGui::SameLine();
         ImGui::TextColored(ImVec4(0.55f, 0.65f, 0.78f, 1.0f), "F%d · Enter: прыжок · [ ]: фактор",
                            m_warpFactor);
+      }
+      // #313: в Zero-UI нет классических кнопок [C]/[K] — спектрометр и
+      // Кодекс дублируем кнопками на пластине (те же тумблеры, что у клавиш).
+      if (ImGui::Button(uiRu("[C] Спектрометр", "[C] Spectrometer"))) {
+        m_spectrometerOpen = !m_spectrometerOpen;
+      }
+      ImGui::SameLine();
+      if (ImGui::Button(uiRu("[K] Кодекс", "[K] Codex"))) {
+        m_codexOpen = !m_codexOpen;
       }
     }
     ImGui::End();

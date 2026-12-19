@@ -9080,7 +9080,7 @@ void AppGL::drawShipHud() {
     // v3.11.0: подсказка стыковки у орбитальной станции / верфи.
     if (!m_dockHint.empty() && !m_ship.isDocked) {
       ImGui::TextColored(ImVec4(0.35f, 1.0f, 0.75f, 1.0f), "%s %s",
-                         uiRu("[K] Стыковка:", "[K] Dock:"),
+                         uiRu("[E/K] Стыковка:", "[E/K] Dock:"),
                          m_dockHint.c_str());
     } else if (m_ship.isDocked) {
       ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.5f, 1.0f), "%s",
@@ -9879,9 +9879,11 @@ void AppGL::drawHelpContent() {
   bullet("Двойной клик по объекту — полететь к нему", "Double-click an object to fly to it");
   bullet("E — стыковка у станции (появится кнопка, когда подлетите вплотную; верфь откроется сама)",
          "E — dock at a station (a button appears when you fly right up; the shipyard opens on its own)");
-  bullet("C — спектрометр: сканирование даёт +100 RP (очки исследований — на верфи и колонии). K — Кодекс; у стыка K стыкует/отстыковывает",
-         "C — spectrometer: scanning grants +100 RP (Research Points, spent at the shipyard and colonies). K — Codex; at a dock K docks/undocks");
+  bullet("C — спектрометр (у мира-кандидата C вместо этого основывает колонию): сканирование даёт +100 RP (очки исследований — на верфи и колонии). K — Кодекс; у стыка K стыкует/отстыковывает",
+         "C — spectrometer (at a candidate world C founds the colony instead): scanning grants +100 RP (Research Points, spent at the shipyard and colonies). K — Codex; at a dock K docks/undocks");
   bullet("G — шасси (у поверхности планет)", "G — landing gear (near planet surfaces)");
+  bullet("Единицы: Rs — радиусы Шварцшильда (расстояние до центра системы в них же); β в спектрометре — ваша скорость в долях скорости света, от неё доплеровский сдвиг",
+         "Units: Rs = Schwarzschild radii (distance to the system centre measured in them); β in the spectrometer is your speed as a fraction of light speed — it drives the Doppler shift");
 
   head("КАМЕРА И ИНТЕРФЕЙС", "CAMERA & INTERFACE");
   bullet("V — камера: кабина / сзади / обзор", "V camera view: cockpit / behind / overview");
