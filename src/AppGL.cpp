@@ -7344,7 +7344,7 @@ void AppGL::drawCenterReticleHud() {
   char thrBuf[64];
   std::snprintf(thrBuf, sizeof(thrBuf), "THR %.0f%%", m_camSpeed * 100.0);
 
-  const float leftTileH = m_warpOn ? 62.0f : 44.0f;
+  const float leftTileH = m_warpOn ? 78.0f : 60.0f;  // +16: строка легенды единиц скорости (#314)
   dl->AddRectFilled(ImVec2(ctr.x - 170.0f, ctr.y - 14.0f),
                     ImVec2(ctr.x - 45.0f, ctr.y - 14.0f + leftTileH),
                     IM_COL32(4, 8, 16, 175), 4.0f);
@@ -7359,6 +7359,9 @@ void AppGL::drawCenterReticleHud() {
     std::snprintf(wfBuf, sizeof(wfBuf), "F%d WARP", m_warpFactor);
     drawHaloText(ImVec2(ctr.x - 160.0f, ctr.y + 26.0f), amber, wfBuf);
   }
+  // #314: легенда шкалы скорости (km/s вне варпа, AU/s в варпе) — в плитке.
+  drawHaloText(ImVec2(ctr.x - 160.0f, ctr.y + (m_warpOn ? 44.0f : 26.0f)), slate,
+               uiRu("км/с · AU/s — варп", "km/s · AU/s — warp"));
 
   // Right arch: shield/fuel segmented bars with obsidian backing
   float sh = std::clamp(m_ship.shield / m_shieldMax, 0.0f, 1.0f);
@@ -9882,8 +9885,8 @@ void AppGL::drawHelpContent() {
   bullet("C — спектрометр (у мира-кандидата C вместо этого основывает колонию): сканирование даёт +100 RP (очки исследований — на верфи и колонии). K — Кодекс; у стыка K стыкует/отстыковывает",
          "C — spectrometer (at a candidate world C founds the colony instead): scanning grants +100 RP (Research Points, spent at the shipyard and colonies). K — Codex; at a dock K docks/undocks");
   bullet("G — шасси (у поверхности планет)", "G — landing gear (near planet surfaces)");
-  bullet("Единицы: Rs — радиусы Шварцшильда (расстояние до центра системы в них же); β в спектрометре — ваша скорость в долях скорости света, от неё доплеровский сдвиг",
-         "Units: Rs = Schwarzschild radii (distance to the system centre measured in them); β in the spectrometer is your speed as a fraction of light speed — it drives the Doppler shift");
+  bullet("Единицы: Rs — радиусы Шварцшильда (расстояние до центра системы в них же); β в спектрометре — ваша скорость в долях скорости света, от неё доплеровский сдвиг; скорость на дуге — km/s вне варпа и AU/s в варпе (числа из разных шкал напрямую не сравнивать)",
+         "Units: Rs = Schwarzschild radii (distance to the system centre measured in them); β in the spectrometer is your speed as a fraction of light speed — it drives the Doppler shift; arc speed reads km/s in cruise and AU/s in warp (different ship-computer scales — do not compare raw numbers across modes)");
 
   head("КАМЕРА И ИНТЕРФЕЙС", "CAMERA & INTERFACE");
   bullet("V — камера: кабина / сзади / обзор", "V camera view: cockpit / behind / overview");

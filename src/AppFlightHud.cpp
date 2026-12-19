@@ -324,6 +324,11 @@ void AppGL::drawContextualFlightHud() {
     } else if (m_orbitCruiseActive) {
       dl->AddText(ImVec2(ctr.x - 170.0f, ctr.y + 22.0f), IM_COL32(52, 211, 153, a200), "ORBIT HOLD");
     }
+    // #314: шкала скорости меняется с варпом (km/s <-> AU/s) — легенда рядом,
+    // чтобы числа не читались как скачок скорости при включении варпа.
+    dl->AddText(ImVec2(ctr.x - 170.0f, ctr.y + 40.0f),
+                IM_COL32(120, 140, 165, a120),
+                uiRu("км/с · AU/s — варп", "km/s · AU/s — warp"));
   }
 
   // 3. Right Holo-Matrix: Tri-Arc Core Vitals (Shield, Hull, Fuel)
@@ -514,6 +519,30 @@ void AppGL::drawContextualFlightHud() {
           if (ImGui::Button(m_orbitCruiseActive ? uiRu("[R] ВЫЙТИ ИЗ ОРБИТЫ", "[R] EXIT ORBIT")
                                                : uiRu("[R] ОРБИТАЛЬНЫЙ КРУИЗ", "[R] ORBIT CRUISE"))) {
             toggleOrbitalCruise();
+          }
+          // #314: шасси — условие безопасного касания (без GearState::Deployed
+          // посадка = Crash, LandingSystem). В классике статус виден в
+          // drawShipHud, в Zero-UI его не было: кнопка/статус по состоянию.
+          if (m_landingTelem.gearState == GearState::Retracted) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.85f, 0.50f, 0.10f, 0.95f));
+            if (ImGui::Button(uiRu("[G] Выпустить шасси", "[G] Deploy gear"))) {
+              toggleLandingGear();
+            }
+            ImGui::PopStyleColor();
+          } else if (m_landingTelem.gearState == GearState::Deploying) {
+            ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.30f, 1.0f), "%s",
+                               uiRu("[G] Шасси выпускаются...", "[G] Gear deploying..."));
+          } else if (m_landingTelem.gearState == GearState::Deployed) {
+            ImGui::TextColored(ImVec4(0.30f, 0.95f, 0.45f, 1.0f), "%s",
+                               uiRu("[G] Шасси выпущены", "[G] Gear deployed"));
+          } else {
+            ImGui::TextColored(ImVec4(0.70f, 0.70f, 0.70f, 1.0f), "%s",
+                               uiRu("[G] Шасси убираются...", "[G] Gear retracting..."));
+          }
+          if (m_landingTelem.gearState != GearState::Deployed &&
+              m_landingTelem.radarAltM < 5000.0f && m_landingTelem.verticalSpeedMs < 0.0f) {
+            ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s",
+                               uiRu("Без шасси касание = авария!", "Touchdown without gear = crash!"));
           }
         } else if (m_orbitCruiseActive) {
           if (ImGui::Button(uiRu("[R] ВЫЙТИ ИЗ ОРБИТЫ", "[R] EXIT ORBIT"))) {
