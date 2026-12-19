@@ -79,6 +79,10 @@ struct SaveProgress {
   std::vector<std::string> colonies;
   ColonyStages colonyStages;
   int researchPoints = -1;  // Older profiles reconstruct the balance from scanned entries.
+  // Онбординг «Первый час» (FirstHourTracker): битовая маска шагов.
+  // -1 = поля в сейве не было (старый профиль): AppGL восстанавливает
+  // маску из уже достигнутого прогресса, а не с нуля.
+  int firstHourMask = -1;
   double minBhDistance = 1e9;
   bool exported = false;
   bool imported = false;

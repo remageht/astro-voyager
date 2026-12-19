@@ -1957,7 +1957,8 @@ void AppGL::drawGwDetectorHud() {
 void AppGL::drawSpectrometer() {
   const Station* curSt = m_sceneManager->getCurrentStation();
   std::string stId = curSt ? curSt->id : "sol";
-  m_missions.onSpectroscopyScan(stId);
+  // #312: onSpectroscopyScan вызывается ТОЛЬКО при реальном занесении
+  // объекта в Кодекс (кнопка ниже), а не каждый кадр открытого окна.
 
   // Compute beta from speedK
   const double beta = static_cast<double>(m_speedK) * 0.40;
@@ -2108,6 +2109,8 @@ void AppGL::drawSpectrometer() {
                             "✦ Log to Ship Codex (+100 RP)"), ImVec2(-1, 28.0f))) {
         double now = glfwGetTime();
         if (m_codex.scanObject(stId, now, colonyResearchBonus(m_colonyStages))) {
+          m_missions.onSpectroscopyScan(stId);  // #312: реальный скан, не открытие окна
+          notifyFirstHour(astro::FirstHourStep::Scan);
           m_audio.playChime();
           RadioMessage rm;
           rm.id = "scan_" + stId;
@@ -2141,6 +2144,7 @@ bool AppGL::foundColony(const std::string& id) {
   if (!nearby) return false;
   m_colonies.push_back(id);
   m_colonyStages[id] = 1;
+  m_firstHour.notify(astro::FirstHourStep::Colony);  // сейв ниже уже пишет профиль
   m_sceneManager->setColonies(m_colonies);
   m_sceneManager->setColonyStages(m_colonyStages);
   checkAchievements();
@@ -4726,6 +4730,7 @@ void AppGL::startNewAdventure() {
   m_slidesOpen = true;
   m_inMenu = false;
   m_expedition = ExpeditionState{};
+  m_firstHour.reset();  // «Первый час»: новая игра — цепочка с нуля
   m_finaleChoiceOpen = false;
   m_pendingFinaleChoice = false;
   m_slideAnimIdx = -1;
@@ -4756,6 +4761,7 @@ void AppGL::saveAdventureSlotNow(bool quiet) {
   g.progress.colonies = m_colonies;
   g.progress.colonyStages = m_colonyStages;
   g.progress.researchPoints = m_codex.getTotalResearchPoints();
+  g.progress.firstHourMask = m_firstHour.mask();
   g.progress.discoveries.assign(m_discoveredConstellations.begin(), m_discoveredConstellations.end());
   g.progress.minBhDistance = m_minBhDistance;
   g.session.custom = m_shipCustomization;
@@ -5878,7 +5884,7 @@ void AppGL::drawMissionHud() {
 
   const auto& active = m_missions.getActiveContracts();
   const ExpeditionChapter* ch = m_expedition.current();
-  if (active.empty() && (!ch || m_expedition.finished())) return;
+  if (active.empty() && (!ch || m_expedition.finished()) && m_firstHour.allDone()) return;
 
   const bool fontPushed = modernPushFont();
   ImGuiIO& io = ImGui::GetIO();
@@ -5952,6 +5958,38 @@ void AppGL::drawMissionHud() {
                            uiRu(ch->goalRu.c_str(), ch->goalEn.c_str()));
         ImGui::PopTextWrapPos();
         ImGui::SetWindowFontScale(1.0f);
+      }
+
+      // 1.5. «Первый рейс»: онбординг-цепочка первых достижений; видна,
+      // пока все пять шагов не выполнены (трекер рисуется и в Zero-UI).
+      if (!m_firstHour.allDone()) {
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::TextColored(ImVec4(0.55f, 0.90f, 0.70f, 1.0f), "[%s] (%d/5)",
+                           uiRu("ПЕРВЫЙ РЕЙС", "FIRST FLIGHT"),
+                           m_firstHour.completedCount());
+        const int curStep = m_firstHour.currentStep();
+        for (int i = 0; i < static_cast<int>(astro::FirstHourStep::Count); ++i) {
+          const auto step = static_cast<astro::FirstHourStep>(i);
+          const bool done = m_firstHour.isDone(step);
+          const bool isCur = (i == curStep);
+          ImGui::TextColored(done ? ImVec4(0.45f, 0.90f, 0.55f, 1.0f)
+                                  : (isCur ? ImVec4(0.95f, 0.95f, 0.95f, 1.0f)
+                                           : ImVec4(0.55f, 0.60f, 0.70f, 0.8f)),
+                             "%s %s", done ? "✔" : (isCur ? ">" : "•"),
+                             uiRu(astro::FirstHourTracker::stepLabelRu(step),
+                                  astro::FirstHourTracker::stepLabelEn(step)));
+          if (isCur) {
+            ImGui::SetWindowFontScale(0.85f);
+            ImGui::PushTextWrapPos(ImGui::GetCursorPos().x + 310.0f);
+            ImGui::TextColored(ImVec4(0.68f, 0.72f, 0.80f, 1.0f), "%s",
+                               uiRu(astro::FirstHourTracker::stepHintRu(step),
+                                    astro::FirstHourTracker::stepHintEn(step)));
+            ImGui::PopTextWrapPos();
+            ImGui::SetWindowFontScale(1.0f);
+          }
+        }
       }
 
       // 2. Scientific & Exploration Contracts
@@ -8372,6 +8410,12 @@ void AppGL::teleportToStation(const std::string& id, bool stopJumpCine,
   checkBridgeCommsTriggers(id);
 }
 
+bool AppGL::notifyFirstHour(astro::FirstHourStep step) {
+  if (!m_firstHour.notify(step)) return false;
+  saveProfileNow(false);  // no-op в харнессе (m_saveInteractive=false)
+  return true;
+}
+
 void AppGL::advanceExpedition(const std::string& objectiveId) {
   const int expBefore = m_expedition.chapterIndex;
   m_expedition.markVisited(objectiveId);
@@ -9594,6 +9638,21 @@ void AppGL::applySaveGame(const SaveGame& g) {
   m_shipNoticeT = 0.0f;
   m_shipCustomization = g.session.custom;
   warpdrive::setShipCustomization(m_shipCustomization);
+  // «Первый час»: маска из сейва; для старых сейвов без поля (-1) —
+  // восстановление из уже достигнутого прогресса, а не чек-лист с нуля.
+  if (g.progress.firstHourMask >= 0) {
+    m_firstHour.setMask(g.progress.firstHourMask);
+  } else {
+    const ShipCustomization& cu = g.session.custom;
+    const bool anyUpgrade = cu.engineUpgrade > 0 || cu.shieldUpgrade > 0 ||
+                            cu.warpUpgrade > 0 || cu.warpCapacitorLevel > 0 ||
+                            cu.shieldMatrixLevel > 0 || cu.sensorArrayLevel > 0 ||
+                            cu.rcsGimbalLevel > 0;
+    m_firstHour.setMask(astro::FirstHourTracker::inferLegacyMask(
+        m_codex.getScannedCount() > 0, anyUpgrade,
+        static_cast<int>(g.progress.visited.size()),
+        !g.progress.colonies.empty()));
+  }
   setShipStyleNow(g.session.shipStyle);  // v3.6.0: с учётом варп-ролей
   // Скоростные эффекты: после прыжка камеры не меряем «скачок скорости»
   // (иначе ложный доплер/стрики на первом кадре).
@@ -9655,6 +9714,7 @@ void AppGL::saveProfileNow(bool quiet) {
   g.progress.colonyStages = m_colonyStages;
   g.progress.crew = m_crew;
   g.progress.researchPoints = m_codex.getTotalResearchPoints();
+  g.progress.firstHourMask = m_firstHour.mask();
   g.progress.asteroidDodges = m_asteroidDodges;  // v3.7.0
   g.progress.discoveries.assign(m_discoveredConstellations.begin(), m_discoveredConstellations.end());
   for (const auto& ce : m_codex.getEntries()) {
@@ -11110,6 +11170,7 @@ bool AppGL::updateJumpCine(float deltaTime) {
     m_jumpDidTeleport = true;
     m_warpStatus = 3;
     teleportToStation(m_jumpTarget, false);  // v3.8.0: свой телепорт внутри катсцены
+    notifyFirstHour(astro::FirstHourStep::Warp);  // прыжок реально прибыл
     ship::spendJumpFuel(m_ship, jumpFuelCostK(m_jumpTarget));
     m_jumpShipPos = m_camera.position;
     m_jumpShipDir = m_camera.forward();

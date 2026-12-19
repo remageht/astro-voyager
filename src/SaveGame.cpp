@@ -445,6 +445,7 @@ std::string saveSerialize(const SaveGame& g) {
   }
   out += "],\n";
   out += ind(2) + "\"researchPoints\": " + std::to_string(g.progress.researchPoints) + ",\n";
+  out += ind(2) + "\"firstHourMask\": " + std::to_string(g.progress.firstHourMask) + ",\n";
   out += ind(2) + "\"unlocked\": ";
   writeStrArray(out, g.progress.unlocked);
   out += ",\n";
@@ -608,6 +609,7 @@ bool saveDeserialize(const std::string& text, SaveGame& out, std::string& err) {
     }
     normalizeColonies(out.progress.colonies, out.progress.colonyStages);
     out.progress.researchPoints = static_cast<int>(std::clamp(readNum(*pr, "researchPoints", -1), -1.0, 1000000000.0));
+    out.progress.firstHourMask = readInt(*pr, "firstHourMask", -1);
     readStrArray(*pr, "unlocked", out.progress.unlocked);
     readStrArray(*pr, "route", out.progress.route);
     out.progress.minBhDistance = readNum(*pr, "minBhDistance", out.progress.minBhDistance);

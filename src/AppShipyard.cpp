@@ -546,6 +546,7 @@ void AppGL::dockAtStation(const std::string& dockId) {
   advanceExpedition(dockId);
   if (m_expedition.chapterIndex > expBefore) m_shipyardOpen = false;
   m_missions.onStationDocked(dockId);
+  notifyFirstHour(astro::FirstHourStep::Dock);
   if (m_missions.getAvailableContracts().empty()) {
     m_missions.generateBoard(dockId, 4, 0, colonyUnlocksEliteContracts(m_colonyStages) ? 1 : 0);
   }
@@ -865,6 +866,7 @@ void AppGL::drawShipyard() {
 
         if (upgraded) {
           warpdrive::setShipCustomization(m_shipCustomization);
+          m_firstHour.notify(astro::FirstHourStep::Upgrade);  // сейв ниже уже пишет профиль
           saveProfileNow(false);
         }
 

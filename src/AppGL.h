@@ -35,6 +35,7 @@
 #include "audio/AudioEngine.h"
 // === Audio === end
 #include "LoadingScreen.h"
+#include "FirstHour.h"
 #include "IntroCinematicDirector.h"
 
 // === Cinematic ===: forward-decls для ImGui-типов (imgui.h тянуть в хедер не
@@ -307,6 +308,10 @@ class AppGL {
 
   // === Expedition === (v3.5.0): сюжетная арка + вводные слайды (рестайл).
   ExpeditionState m_expedition;
+  // === First Hour ===: онбординг-цепочка первых достижений (маска в сейве).
+  astro::FirstHourTracker m_firstHour;
+  // Отметить шаг онбординга; при новом шаге — сохранить профиль один раз.
+  bool notifyFirstHour(astro::FirstHourStep step);
   bool m_expeditionMapOpen = false;
   bool m_prevNPressed = false;  // N — карта глав (M занят аудио-mute)
   // Narrative progression priority helpers (v4.8.0)

@@ -429,6 +429,7 @@ if(ASTROVOYAGER_ENABLE_GL)
     src/AppShipyard.cpp
     src/AppZettelkasten.cpp
     src/LoadingScreen.cpp
+    src/FirstHour.cpp  # === First Hour ===: онбординг-цепочка первых достижений, чистый C++17
     src/StorySlides.cpp  # === Expedition === (v3.5.0): слайды + вектор-арт
     src/WarpJump.cpp  # === WarpJump === (агент J: чистая логика катсцены)
     src/CockpitController.cpp  # === CockpitController === (v4.2.0): динамика кабины и HUD
@@ -672,6 +673,23 @@ if(TARGET test_loading)
   add_test(NAME test_loading COMMAND test_loading)
 endif()
 
+if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_firsthour.cpp")
+  add_executable(test_firsthour
+    tests/test_firsthour.cpp
+    src/FirstHour.cpp
+  )
+  target_include_directories(test_firsthour PRIVATE "${CMAKE_SOURCE_DIR}/src")
+  if(MSVC)
+    target_compile_options(test_firsthour PRIVATE /W4 /permissive- /utf-8)
+  else()
+    target_compile_options(test_firsthour PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+endif()
+
+if(TARGET test_firsthour)
+  add_test(NAME test_firsthour COMMAND test_firsthour)
+endif()
+
 if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_colony.cpp")
   add_executable(test_colony
     tests/test_colony.cpp
@@ -813,6 +831,7 @@ set(ASTRO_TEST_TARGETS
   test_space_events
   test_gamepad
   test_loading
+  test_firsthour
   test_colony
   test_people
   test_intro_cinematic
