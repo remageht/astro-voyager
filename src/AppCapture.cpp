@@ -1905,6 +1905,119 @@ int AppGL::captureAllScreenshots(const std::string& outDir, bool diskOn) {
     std::cout << "Captured screenshot: " << descentFile << "\n";
   }
 
+  // === Contracts tracker (#316): активные Surface/Gravity/DeepSpace с живыми
+  // числами условия в трекере. Контракты собраны вручную в getActiveContractsMut
+  // (детерминированно, без RNG доски); камера у sgra — гравитационная ветка
+  // показывает живое сближение в Rs.
+  {
+    auto& activeContracts = app.m_missions.getActiveContractsMut();
+    activeContracts.clear();
+    MissionContract surf;
+    surf.id = "cap_surf";
+    surf.type = MissionType::SurfaceSampling;
+    surf.status = MissionStatus::Active;
+    surf.titleRu = "Георазведка: Керн Марс (30 см)";
+    surf.titleEn = "Core Sampling: Mars (30 cm)";
+    surf.clientRu = "Геослужба";
+    surf.clientEn = "Geo Service";
+    surf.targetStationId = "mars";
+    surf.targetStationName = "Марс";
+    surf.targetValue = 30.0f;
+    surf.currentValue = 12.5f;
+    surf.rewardRP = 300;
+    activeContracts.push_back(surf);
+    MissionContract grav;
+    grav.id = "cap_grav";
+    grav.type = MissionType::GravitationalProbe;
+    grav.status = MissionStatus::Active;
+    grav.titleRu = "Сингулярность: Зондирование Стрелец A*";
+    grav.titleEn = "Singularity Probe: Sagittarius A*";
+    grav.clientRu = "Гравитационный институт";
+    grav.clientEn = "Gravity Institute";
+    grav.targetStationId = "sgra";
+    grav.targetStationName = "Стрелец A*";
+    grav.targetValue = 3.5f;
+    grav.currentValue = 0.0f;
+    grav.rewardRP = 500;
+    activeContracts.push_back(grav);
+    MissionContract deep;
+    deep.id = "cap_deep";
+    deep.type = MissionType::DeepSpaceProbe;
+    deep.status = MissionStatus::Active;
+    deep.titleRu = "Дальний дозор: Калибровка за эклиптикой";
+    deep.titleEn = "Deep Space Probe: Off-Ecliptic Telemetry";
+    deep.clientRu = "Реликтовый отдел";
+    deep.clientEn = "Relic Division";
+    deep.targetStationId = "deep_space";
+    deep.targetStationName = "Глубокий космос";
+    deep.targetValue = 45.0f;
+    deep.currentValue = 18.75f;
+    deep.rewardRP = 375;
+    activeContracts.push_back(deep);
+  }
+  // Descent-блок выше задал лендинг-телеметрию/альфы — сбрасываем, чтобы
+  // спусковое окно не попадало в кадр трекера.
+  app.m_landingTelem.radarAltM = 0.0f;
+  app.m_landingTelem.verticalSpeedMs = 0.0f;
+  app.m_landingTelem.variometerAlpha = 0.0f;
+  app.m_hudActionAlpha = 0.0f;
+  app.m_hudThrottleAlpha = 0.0f;
+  app.m_sceneManager->teleportTo("sgra", app.m_camera);
+  for (int frame = 0; frame < 5; ++frame) {
+    app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    app.drawImGui();
+    app.drawWorldLabels();
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    app.m_window->swapBuffers();
+    app.m_window->pollEvents();
+  }
+  std::string contractsFile = outDir + "/contracts_tracker.png";
+  if (app.saveScreenshot(contractsFile)) {
+    std::cout << "Captured screenshot: " << contractsFile << "\n";
+  }
+
+  // === Classic warp panel (#315): превью цены топлива и disabled Engage при
+  // нехватке. Классический режим: drawWarpPanel живёт в классической ветке
+  // drawImGui (Zero-UI возвращается раньше).
+  app.m_zeroUiMode = false;
+  app.m_sceneManager->teleportTo("sol", app.m_camera);
+  {
+    const std::vector<Station>& cat = builtinCatalog();
+    for (size_t i = 0; i < cat.size(); ++i) {
+      if (cat[i].id == "sgra") app.m_warpSel = static_cast<int>(i);
+    }
+  }
+  app.m_warpOn = true;
+  app.m_warpStatus = 1;
+  app.m_warpFactor = 5;
+  app.m_shipStyle = 1;  // Ring: варп-корпус, чтобы Engage блокировало ТОЛЬКО топливо
+  app.m_ship.fuel = 3.0f;  // цена прыжка 5.0 > остатка: красная строка + disabled
+  for (int frame = 0; frame < 5; ++frame) {
+    app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    app.drawImGui();
+    app.drawWorldLabels();
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    app.m_window->swapBuffers();
+    app.m_window->pollEvents();
+  }
+  std::string warpPanelFile = outDir + "/warp_panel_classic.png";
+  if (app.saveScreenshot(warpPanelFile)) {
+    std::cout << "Captured screenshot: " << warpPanelFile << "\n";
+  }
+  app.m_zeroUiMode = true;
+  app.m_warpOn = false;
+  app.m_warpStatus = 0;
+  app.m_shipStyle = 0;
+  app.m_ship.fuel = 100.0f;
+
   return 0;
 }
 
