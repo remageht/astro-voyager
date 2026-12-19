@@ -67,7 +67,7 @@ const char* FirstHourTracker::stepHintRu(FirstHourStep step) {
     case FirstHourStep::Dock:
       return "Подлететь к станции вплотную и нажать [E] — откроется верфь.";
     case FirstHourStep::Scan:
-      return "Спектрометр [C]: занести объект в Кодекс — +100 RP на апгрейды.";
+      return "Спектрометр [C]: занести объект в Кодекс — от +100 RP на апгрейды (больше с развитыми колониями).";
     case FirstHourStep::Upgrade:
       return "В верфи купить улучшение за RP (баланс RP — вверху вкладки апгрейдов).";
     case FirstHourStep::Warp:
@@ -83,7 +83,7 @@ const char* FirstHourTracker::stepHintEn(FirstHourStep step) {
     case FirstHourStep::Dock:
       return "Fly right up to a station and press [E] — the shipyard opens.";
     case FirstHourStep::Scan:
-      return "Spectrometer [C]: log the object into the Codex — +100 RP for upgrades.";
+      return "Spectrometer [C]: log the object into the Codex — from +100 RP for upgrades (more with developed colonies).";
     case FirstHourStep::Upgrade:
       return "Buy an upgrade for RP at the shipyard (RP balance is at the top of the upgrades tab).";
     case FirstHourStep::Warp:

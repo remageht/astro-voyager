@@ -1350,6 +1350,7 @@ int AppGL::captureAllScreenshots(const std::string& outDir, bool diskOn) {
     std::cout << "Captured screenshot: " << guiFile << "\n";
   }
 
+
   // === Expedition === (v3.5.0): intro.png — кадр катсцены (первый слайд
   // пролога поверх сцены Sgr A*). Детерминирован: без времени и ввода.
   app.startExpeditionIntro();
@@ -1848,6 +1849,60 @@ int AppGL::captureAllScreenshots(const std::string& outDir, bool diskOn) {
       std::cout << "Captured screenshot: " << editorFile << "\n";
     }
     app.m_sceneManager->clearCustom();
+  }
+
+  // === Readability captures (#316): состояния, которых раньше не было в refs.
+  // В КОНЦЕ функции: сами задают состояние (warp/landing telem) и не должны
+  // загрязнять последующие кадры.
+  // Cruise: варп включён (статус Cruise) — Zero-UI пластина с превью цены
+  // Enter-прыжка (#315). Состояние задано прямо: tryEngageWarp не трогаем.
+  app.m_sceneManager->teleportTo("sgra", app.m_camera);
+  app.m_warpOn = true;
+  app.m_warpStatus = 1;
+  app.m_warpFactor = 5;
+  app.m_ship.fuel = 37.0f;
+  for (int frame = 0; frame < 5; ++frame) {
+    app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    app.drawImGui();
+    app.drawWorldLabels();
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    app.m_window->swapBuffers();
+    app.m_window->pollEvents();
+  }
+  std::string cruiseFile = outDir + "/cruise_warp.png";
+  if (app.saveScreenshot(cruiseFile)) {
+    std::cout << "Captured screenshot: " << cruiseFile << "\n";
+  }
+  app.m_warpOn = false;
+  app.m_warpStatus = 0;
+
+  // Descent: снижение у поверхности без шасси — кнопка [G], красное
+  // предупреждение и подписи вариометра (#314/#315).
+  app.m_landingTelem.radarAltM = 300.0f;
+  app.m_landingTelem.verticalSpeedMs = -3.0f;
+  app.m_landingTelem.gearState = GearState::Retracted;
+  app.m_landingTelem.variometerAlpha = 1.0f;
+  app.m_hudActionAlpha = 1.0f;
+  app.m_hudThrottleAlpha = 1.0f;
+  for (int frame = 0; frame < 5; ++frame) {
+    app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    app.drawImGui();
+    app.drawWorldLabels();
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    app.m_window->swapBuffers();
+    app.m_window->pollEvents();
+  }
+  std::string descentFile = outDir + "/descent_gear.png";
+  if (app.saveScreenshot(descentFile)) {
+    std::cout << "Captured screenshot: " << descentFile << "\n";
   }
 
   return 0;

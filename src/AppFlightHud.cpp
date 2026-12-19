@@ -588,8 +588,8 @@ void AppGL::drawContextualFlightHud() {
           const bool fuelOk = ship::canJump(m_ship, jumpFuelCostK(enterTgt));
           char fuelBuf[192];
           std::snprintf(fuelBuf, sizeof(fuelBuf),
-                        uiRu("Enter: %s · −%.0f топл. (остаток %.0f)",
-                             "Enter: %s · −%.0f fuel (balance %.0f)"),
+                        uiRu("Enter: %s · -%.0f топл. (остаток %.0f)",
+                             "Enter: %s · -%.0f fuel (balance %.0f)"),
                         enterSt ? enterSt->name.c_str() : "—",
                         static_cast<double>(jumpCost), static_cast<double>(m_ship.fuel));
           ImGui::TextColored(fuelOk ? ImVec4(0.75f, 0.85f, 0.95f, 1.0f)
@@ -652,7 +652,7 @@ void AppGL::drawContextualFlightHud() {
     // пороги, что в LandingSystem (мягко <=2, жёстко <=5, дальше авария).
     dl->AddText(ImVec2(varioX - 36.0f, safeBot - 7.0f), IM_COL32(148, 163, 184, l200), "-2");
     dl->AddText(ImVec2(varioX - 36.0f, cautBot - 7.0f), IM_COL32(148, 163, 184, l200), "-5");
-    dl->AddText(ImVec2(varioX - 40.0f, varioYBot + 8.0f), IM_COL32(120, 140, 165, l200),
+    dl->AddText(ImVec2(varioX - 40.0f, varioYTop - 38.0f), IM_COL32(120, 140, 165, l200),
                 uiRu("мягко до -2 м/с · жёстко до -5", "soft to -2 m/s · hard to -5"));
 
     // Current vertical speed cursor & pointer

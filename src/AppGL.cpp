@@ -2098,15 +2098,21 @@ void AppGL::drawSpectrometer() {
     ImGui::Separator();
 
     // Log to Codex button
+    // #316: выплата = база 100 * (100+бонус колоний%)/100 — кнопка и текст
+    // успеха показывают реальную цифру, а не фиксированные +100 RP.
+    const int scanGain = 100 + std::clamp(colonyResearchBonus(m_colonyStages), 0, 120);
     bool scanned = m_codex.isScanned(stId);
     if (scanned) {
       ImGui::BeginDisabled();
-      ImGui::Button(uiRu("✓ Уже занесено в Кодекс открытий (+100 RP)",
-                         "✓ Already Logged in Ship Codex (+100 RP)"), ImVec2(-1, 28.0f));
+      ImGui::Button(uiRu("✓ Уже занесено в Кодекс открытий",
+                         "✓ Already Logged in Ship Codex"), ImVec2(-1, 28.0f));
       ImGui::EndDisabled();
     } else {
-      if (ImGui::Button(uiRu("✦ Занести в Кодекс открытий (+100 RP)",
-                            "✦ Log to Ship Codex (+100 RP)"), ImVec2(-1, 28.0f))) {
+      char scanBtnBuf[128];
+      std::snprintf(scanBtnBuf, sizeof(scanBtnBuf),
+                    uiRu("✦ Занести в Кодекс открытий (+%d RP)",
+                         "✦ Log to Ship Codex (+%d RP)"), scanGain);
+      if (ImGui::Button(scanBtnBuf, ImVec2(-1, 28.0f))) {
         double now = glfwGetTime();
         if (m_codex.scanObject(stId, now, colonyResearchBonus(m_colonyStages))) {
           m_missions.onSpectroscopyScan(stId);  // #312: реальный скан, не открытие окна
@@ -2116,8 +2122,10 @@ void AppGL::drawSpectrometer() {
           rm.id = "scan_" + stId;
           rm.callsignRu = "Елена Ростова [Астрофизик]";
           rm.callsignEn = "Elena Rostova [Astrophysicist]";
-          rm.textRu = "Спектральный анализ " + sp.targetName + " зарегистрирован в бортовой Кодекс! Получено +100 очков исследований (RP).";
-          rm.textEn = "Spectral breakdown of " + sp.targetName + " logged into the Ship Codex! +100 Research Points (RP) acquired.";
+          rm.textRu = "Спектральный анализ " + sp.targetName + " зарегистрирован в бортовой Кодекс! Получено +" +
+                      std::to_string(scanGain) + " очков исследований (RP).";
+          rm.textEn = "Spectral breakdown of " + sp.targetName + " logged into the Ship Codex! +" +
+                      std::to_string(scanGain) + " Research Points (RP) acquired.";
           rm.durationSec = 6.0;
           rm.priority = 1.5f;
           m_bridgeComms.queueMessage(rm, now);
@@ -6053,6 +6061,32 @@ void AppGL::drawMissionHud() {
             char pBuf[32];
             snprintf(pBuf, sizeof(pBuf), "%.0f%%", progress * 100.0f);
             ImGui::ProgressBar(progress, ImVec2(-1.0f, 11.0f), pBuf);
+            // #316: живая измеряемая величина условия — один % не объясняет, что мерить.
+            if (c.type == MissionType::SurfaceSampling) {
+              ImGui::TextColored(ImVec4(0.60f, 0.70f, 0.85f, 1.0f), "%s: %.0f / %.0f %s",
+                                 uiRu("Глубина бура", "Drill depth"),
+                                 static_cast<double>(c.currentValue),
+                                 static_cast<double>(c.targetValue),
+                                 uiRu("см", "cm"));
+            } else if (c.type == MissionType::DeepSpaceProbe) {
+              ImGui::TextColored(ImVec4(0.60f, 0.70f, 0.85f, 1.0f), "%s: %.1f / %.0f",
+                                 uiRu("Дистанция от центра", "Distance from centre"),
+                                 static_cast<double>(c.currentValue),
+                                 static_cast<double>(c.targetValue));
+            } else if (c.type == MissionType::GravitationalProbe) {
+              const Station* gravSt = m_sceneManager ? m_sceneManager->getCurrentStation() : nullptr;
+              if (gravSt && gravSt->id == c.targetStationId) {
+                const double camDist = std::sqrt(m_camera.position.x * m_camera.position.x +
+                                                 m_camera.position.y * m_camera.position.y +
+                                                 m_camera.position.z * m_camera.position.z);
+                ImGui::TextColored(ImVec4(0.60f, 0.70f, 0.85f, 1.0f), "%s: %.1f / %.1f Rs",
+                                   uiRu("Сближение", "Approach"), camDist,
+                                   static_cast<double>(c.targetValue));
+              } else {
+                ImGui::TextDisabled("%s", uiRu("Цель: сблизиться до 3.5 Rs у цели",
+                                                "Target: approach within 3.5 Rs of the target"));
+              }
+            }
             if (c.timeLimitSec > 0.0) {
               ImGui::TextColored(ImVec4(0.85f, 0.65f, 0.25f, 1.0f), "%s: %.0fs",
                                  uiRu("Таймер", "Timer"), c.timeRemainingSec);
@@ -11428,8 +11462,8 @@ void AppGL::drawWarpPanel() {
   {
     char fuelBuf[128];
     std::snprintf(fuelBuf, sizeof(fuelBuf),
-                  uiRu("Топливо прыжка: −%.0f (остаток %.0f)",
-                       "Jump fuel: −%.0f (balance %.0f)"),
+                  uiRu("Топливо прыжка: -%.0f (остаток %.0f)",
+                       "Jump fuel: -%.0f (balance %.0f)"),
                   static_cast<double>(tgtFuelCost), static_cast<double>(m_ship.fuel));
     ImGui::TextColored(tgtFuelOk ? ImVec4(0.55f, 0.90f, 0.65f, 1.0f)
                                  : ImVec4(1.0f, 0.45f, 0.40f, 1.0f),

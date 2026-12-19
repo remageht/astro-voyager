@@ -1186,6 +1186,19 @@ void AppGL::drawShipyard() {
               prog = std::clamp(prog, 0.0f, 1.0f);
               char pBuf[32];
               snprintf(pBuf, sizeof(pBuf), "%.0f%%", prog * 100.0f);
+              // #316: те же живые числа условия, что в трекере полёта.
+              if (c.type == MissionType::SurfaceSampling) {
+                ImGui::TextColored(ImVec4(0.6f, 0.7f, 0.8f, 1.0f), "%s: %.0f / %.0f %s",
+                                   uiRu("Глубина бура", "Drill depth"),
+                                   static_cast<double>(c.currentValue),
+                                   static_cast<double>(c.targetValue),
+                                   uiRu("см", "cm"));
+              } else if (c.type == MissionType::DeepSpaceProbe) {
+                ImGui::TextColored(ImVec4(0.6f, 0.7f, 0.8f, 1.0f), "%s: %.1f / %.0f",
+                                   uiRu("Дистанция от центра", "Distance from centre"),
+                                   static_cast<double>(c.currentValue),
+                                   static_cast<double>(c.targetValue));
+              }
               ImGui::ProgressBar(prog, ImVec2(180.0f, 14.0f), pBuf);
               ImGui::SameLine();
               if (ImGui::SmallButton(uiRu("Отказаться", "Abandon"))) {
