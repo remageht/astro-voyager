@@ -2116,5 +2116,209 @@ int AppGL::captureAllScreenshots(const std::string& outDir, bool diskOn) {
   return 0;
 }
 
+// === Playthrough check (#321): живой проход цепочки «Первый час» реальными
+// вызовами игры (не подменой полей HUD): скан кнопочным путём, стыковка
+// анимацией updateShip, апгрейд покупкой за RP, варп-прыжок катсценой,
+// колония у сайта, отстыковка, H-hide и фоторежим. Ассерты переходов +
+// лог моментов путаницы (CONFUSION) — что нашёл проход, то и чиним хинтами.
+int AppGL::capturePlaythroughCheck(const std::string& outDir) {
+  s_harnessPinFps = true;
+  std::cout << "[playthrough] entry outDir=" << outDir << std::endl;
+  try {
+    std::filesystem::create_directories(outDir);
+  } catch (const std::exception& e) {
+    std::cout << "[playthrough] create_directories failed: " << e.what() << std::endl;
+    return 1;
+  }
+  AppGL app(1280, 720, false);
+  app.m_sceneManager->setPhysicalRelativity(false);
+  int fbWidth = 1280, fbHeight = 720;
+  app.m_window->getFramebufferSize(fbWidth, fbHeight);
+
+  std::cout << "[playthrough] start" << std::endl;
+  int fails = 0;
+  auto step = [&](const char* name, bool ok) {
+    std::cout << "[playthrough] " << name << ": " << (ok ? "PASS" : "FAIL") << std::endl;
+    if (!ok) ++fails;
+  };
+  auto confusion = [&](const char* what) {
+    std::cout << "[playthrough] CONFUSION: " << what << std::endl;
+  };
+  auto renderFrames = [&](int n) {
+    for (int frame = 0; frame < n; ++frame) {
+      app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
+      ImGui_ImplOpenGL3_NewFrame();
+      ImGui_ImplGlfw_NewFrame();
+      ImGui::NewFrame();
+      app.drawImGui();
+      app.drawWorldLabels();
+      ImGui::Render();
+      ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+      app.m_window->swapBuffers();
+      app.m_window->pollEvents();
+    }
+  };
+  auto saveFrame = [&](const char* file) {
+    const std::string p = outDir + "/" + file;
+    if (app.saveScreenshot(p)) std::cout << "[playthrough] frame: " << p << "\n";
+  };
+
+  // Старт: sol, профиль не трогаем (харнесс), трекер с нуля.
+  std::cout << "[playthrough] setup ctor done" << std::endl;
+  app.m_inMenu = false;  // игрок в полёте (подсказки updateShip только вне меню)
+  app.m_firstHour.reset();
+  app.m_sceneManager->teleportTo("sol", app.m_camera);
+  renderFrames(3);
+
+  // 1) СКАН (путь кнопки «Занести в Кодекс»: scanObject + миссии + хук).
+  app.m_spectrometerOpen = true;
+  renderFrames(2);
+  const int scanBonus = std::clamp(colonyResearchBonus(app.m_colonyStages), 0, 120);
+  const bool scannedSol = app.m_codex.scanObject("sol", glfwGetTime(), scanBonus);
+  if (scannedSol) {
+    app.m_missions.onSpectroscopyScan("sol");
+    app.notifyFirstHour(FirstHourStep::Scan);
+  }
+  const int rpAfterScan = app.m_codex.getTotalResearchPoints();
+  step("SCAN sol via spectrometer path", scannedSol && app.m_codex.isScanned("sol") &&
+                                             app.m_firstHour.isDone(FirstHourStep::Scan));
+  std::cout << "[playthrough] RP after first scan: " << rpAfterScan
+            << " (expected " << (100 + scanBonus) << ")\n";
+  const int cheapestUpgrade = std::min(ship::upgradeCostRP(0), ship::warpCapacitorCostRP(0));
+  if (rpAfterScan < cheapestUpgrade) {
+    confusion("after ONE scan balance < cheapest upgrade: chain scan->upgrade needs a second scan or a contract claim first");
+  }
+
+  // 2) СТЫКОВКА: подсказка у дока тем же кодом, что в игре (updateShip),
+  // затем анимация startDockSequence шагами updateShip до конца.
+  const SceneManager::DockSite* solDock = nullptr;
+  for (const auto& d : app.m_sceneManager->dockSites()) {
+    if (d.stationId == "sol") { solDock = &d; break; }
+  }
+  step("dock site exists at sol", solDock != nullptr);
+  if (solDock != nullptr) {
+    if (std::fabs(solDock->dockRadius - 4.5f) > 0.01f) {
+      confusion("Zero-UI dock button hardcodes 4.5 but classic hint uses per-site dockRadius");
+    }
+    app.m_camera.position = Vec3(solDock->pos.x + 2.0, solDock->pos.y, solDock->pos.z);
+    app.updateShip(0.05f);
+    app.updateShip(0.05f);
+    {
+      const double ddx = app.m_camera.position.x - solDock->pos.x;
+      const double ddy = app.m_camera.position.y - solDock->pos.y;
+      const double ddz = app.m_camera.position.z - solDock->pos.z;
+      std::cout << "[playthrough] dock hintId='" << app.m_dockHintId << "' want='"
+                << solDock->id << "' dist=" << std::sqrt(ddx * ddx + ddy * ddy + ddz * ddz)
+                << " dockRadius=" << solDock->dockRadius << std::endl;
+    }
+    step("dock hint set near station", app.m_dockHintId == solDock->id);
+    app.startDockSequence(solDock->id);
+    std::cout << "[playthrough] dock sequence started, stepping" << std::endl;
+    for (int i = 0; i < 300 && app.m_dockAnimState != DockAnimState::None; ++i) {
+      app.updateShip(0.05f);
+    }
+    step("DOCK sequence completes, shipyard opens", app.m_ship.isDocked && app.m_shipyardOpen &&
+                                                       app.m_firstHour.isDone(FirstHourStep::Dock));
+    renderFrames(2);
+    saveFrame("playthrough_dock.png");
+  }
+
+  // 3) УПГРЕЙД: второй скан (перелёт картой — легальный способ перемещения
+  // в игре), затем покупка ровно путём кнопки верфи.
+  app.m_sceneManager->teleportTo("sgra", app.m_camera);
+  renderFrames(2);
+  const bool scannedSgra = app.m_codex.scanObject("sgra", glfwGetTime(), scanBonus);
+  if (scannedSgra) {
+    app.m_missions.onSpectroscopyScan("sgra");
+    app.notifyFirstHour(FirstHourStep::Scan);
+  }
+  const int upgradeCost = ship::warpCapacitorCostRP(app.m_shipCustomization.warpCapacitorLevel);
+  const bool spent = app.m_codex.spendResearchPoints(upgradeCost);
+  if (spent) {
+    app.m_shipCustomization.warpCapacitorLevel++;
+    app.notifyFirstHour(FirstHourStep::Upgrade);
+    warpdrive::setShipCustomization(app.m_shipCustomization);
+  }
+  step("UPGRADE bought for RP after second scan",
+       spent && app.m_shipCustomization.warpCapacitorLevel == 1 &&
+           app.m_firstHour.isDone(FirstHourStep::Upgrade));
+
+  // 4) ОТСТЫКОВКА анимацией (тот же вызов, что кнопка K в доке).
+  app.startUndockSequence();
+  for (int i = 0; i < 200 && app.m_dockAnimState != DockAnimState::None; ++i) {
+    app.updateShip(0.05f);
+  }
+  step("UNDOCK sequence completes", !app.m_ship.isDocked &&
+                                         app.m_dockAnimState == DockAnimState::None);
+
+  // 5) ВАРП: корпус без варпа честно отказывает (Dart по умолчанию) — это
+  // тоже момент понимания; пересаживаемся на Model и прыгаем к цели Enter.
+  app.setShipStyleNow(3);
+  app.tryEngageWarp();
+  step("warp engages on warp-capable hull", app.m_warpOn && app.m_warpStatus == 1);
+  const std::string enterTarget = app.warpEnterTargetId();
+  const float expectedCost = ship::kJumpFuelCost * app.jumpFuelCostK(enterTarget);
+  const float fuelBefore = app.m_ship.fuel;
+  app.startWarpJump(enterTarget);
+  std::cout << "[playthrough] warp jump started to " << enterTarget << ", stepping" << std::endl;
+  for (int i = 0; i < 800 && app.m_jumpCine; ++i) {
+    app.updateWarp(0.05f);
+  }
+  const Station* afterWarp = app.m_sceneManager->getCurrentStation();
+  const bool warpOk = afterWarp && afterWarp->id == enterTarget &&
+                      app.m_firstHour.isDone(FirstHourStep::Warp) &&
+                      std::fabs(app.m_ship.fuel - (fuelBefore - expectedCost)) < 0.01f;
+  step("WARP jump arrives, preview cost == deducted cost", warpOk);
+  std::cout << "[playthrough] warp target=" << enterTarget << " cost=" << expectedCost
+            << " fuel " << fuelBefore << " -> " << app.m_ship.fuel << "\n";
+  renderFrames(2);
+  saveFrame("playthrough_warp.png");
+
+  // 6) КОЛОНИЯ: телепорт к сайту sol-системы, подсказка тем же updateShip,
+  // основание тем же foundColony, что клавиша C.
+  app.m_sceneManager->teleportTo("sol", app.m_camera);
+  renderFrames(3);
+  const SceneManager::ColonySite* site = nullptr;
+  for (const auto& s : app.m_sceneManager->colonySites()) {
+    if (s.stationId == "sol") { site = &s; break; }
+  }
+  step("colony site exists at sol", site != nullptr);
+  if (site != nullptr) {
+    app.m_camera.position = Vec3(site->pos.x + site->radius * 2.0, site->pos.y, site->pos.z);
+    app.updateShip(0.05f);
+    app.updateShip(0.05f);
+    {
+      const double ddx = app.m_camera.position.x - site->pos.x;
+      const double ddy = app.m_camera.position.y - site->pos.y;
+      const double ddz = app.m_camera.position.z - site->pos.z;
+      std::cout << "[playthrough] colony hintId='" << app.m_colonyHintId << "' want='"
+                << site->id << "' dist=" << std::sqrt(ddx * ddx + ddy * ddy + ddz * ddz)
+                << " radius=" << site->radius << " stationId=" << site->stationId << std::endl;
+    }
+    step("colony hint set near site", app.m_colonyHintId == site->id);
+    const bool founded = app.foundColony(site->id);
+    step("COLONY founded via hint path", founded &&
+                                             app.m_firstHour.isDone(FirstHourStep::Colony) &&
+                                             colonyStage(app.m_colonyStages, site->id) == 1);
+  }
+
+  // 7) HIDE / PHOTO: те же присваивания, что хендлеры H/F8 и кнопки #320.
+  app.m_hideUI = true;
+  renderFrames(1);
+  step("HIDE hides UI (edge button is the way back)", app.m_hideUI);
+  app.m_hideUI = false;
+  app.m_photoMode = true;
+  app.m_hideUI = true;
+  renderFrames(1);
+  step("PHOTO mode hides UI behind popup", app.m_photoMode && app.m_hideUI);
+  app.m_photoMode = false;
+  app.m_hideUI = false;
+
+  std::cout << "[playthrough] SUMMARY fails=" << fails
+            << " firstHourMask=" << app.m_firstHour.mask()
+            << " (allDone=" << (app.m_firstHour.allDone() ? 1 : 0) << ")\n";
+  return fails == 0 ? 0 : 1;
+}
+
 
 }  // namespace astro

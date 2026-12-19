@@ -72,6 +72,9 @@ class AppGL {
   int run();
   bool saveScreenshot(const std::string& filepath);
   static int captureAllScreenshots(const std::string& outDir = "docs/screens", bool diskOn = false);
+  // Живой проход-харнесс (#321): реальные вызовы цепочки «Первого часа» +
+  // H/фото/отстыковка с ассертами переходов; кадры — не refs, а доказательство.
+  static int capturePlaythroughCheck(const std::string& outDir = "vibe_videos/playthrough_check");
   static int captureStationCheck(const std::string& outPath);
   static int captureDragonCheck(const std::string& outPath);
   static int captureFleetCheck(const std::string& outDir);

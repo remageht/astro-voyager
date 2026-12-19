@@ -69,7 +69,7 @@ const char* FirstHourTracker::stepHintRu(FirstHourStep step) {
     case FirstHourStep::Scan:
       return "Спектрометр [C]: занести объект в Кодекс — от +100 RP на апгрейды (больше с развитыми колониями).";
     case FirstHourStep::Upgrade:
-      return "В верфи купить улучшение за RP (баланс RP — вверху вкладки апгрейдов).";
+      return "В верфи купить улучшение за RP: самое дешёвое стоит 150 RP (баланс — вверху вкладки); RP дают сканы и контракты.";
     case FirstHourStep::Warp:
       return "Варп-режим [X]: выбрать цель и нажать [Enter].";
     case FirstHourStep::Colony:
@@ -85,7 +85,7 @@ const char* FirstHourTracker::stepHintEn(FirstHourStep step) {
     case FirstHourStep::Scan:
       return "Spectrometer [C]: log the object into the Codex — from +100 RP for upgrades (more with developed colonies).";
     case FirstHourStep::Upgrade:
-      return "Buy an upgrade for RP at the shipyard (RP balance is at the top of the upgrades tab).";
+      return "Buy an upgrade for RP at the shipyard: cheapest costs 150 RP (balance at the top of the tab); RP come from scans and contracts.";
     case FirstHourStep::Warp:
       return "Warp mode [X]: pick a target and press [Enter].";
     case FirstHourStep::Colony:
