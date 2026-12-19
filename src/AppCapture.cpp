@@ -1889,6 +1889,7 @@ int AppGL::captureAllScreenshots(const std::string& outDir, bool diskOn) {
   app.m_hudActionAlpha = 1.0f;
   app.m_hudThrottleAlpha = 1.0f;
   app.m_hudShieldAlpha = 1.0f;  // заодно виден навигационный заголовок + часы ЧД (#318)
+  app.m_ship.radiationDps = 10.0f;  // Normal: 10 ед./с = -10%/s щита у sgra (#319)
   for (int frame = 0; frame < 5; ++frame) {
     app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
     ImGui_ImplOpenGL3_NewFrame();
@@ -1963,6 +1964,7 @@ int AppGL::captureAllScreenshots(const std::string& outDir, bool diskOn) {
   app.m_landingTelem.variometerAlpha = 0.0f;
   app.m_hudActionAlpha = 0.0f;
   app.m_hudThrottleAlpha = 0.0f;
+  app.m_ship.radiationDps = 0.0f;
   app.m_sceneManager->teleportTo("sgra", app.m_camera);
   for (int frame = 0; frame < 5; ++frame) {
     app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
@@ -2018,6 +2020,29 @@ int AppGL::captureAllScreenshots(const std::string& outDir, bool diskOn) {
   app.m_warpStatus = 0;
   app.m_shipStyle = 0;
   app.m_ship.fuel = 100.0f;
+
+  // === Docked undock (#319): состыковка, верфь закрыта — кнопка [K] в Zero-UI ===
+  app.m_sceneManager->teleportTo("sol", app.m_camera);
+  app.m_ship.isDocked = true;
+  app.m_ship.dockedStationId = "dock-station";
+  app.m_shipyardOpen = false;
+  for (int frame = 0; frame < 5; ++frame) {
+    app.m_sceneManager->render(app.m_camera, fbWidth, fbHeight, 1.0f);
+    ImGui_ImplOpenGL3_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    app.drawImGui();
+    app.drawWorldLabels();
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    app.m_window->swapBuffers();
+    app.m_window->pollEvents();
+  }
+  std::string undockFile = outDir + "/docked_undock.png";
+  if (app.saveScreenshot(undockFile)) {
+    std::cout << "Captured screenshot: " << undockFile << "\n";
+  }
+  app.m_ship.isDocked = false;
 
   return 0;
 }

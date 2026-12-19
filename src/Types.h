@@ -41,6 +41,9 @@ struct ShipState {
   float suspensionCompression = 0.0f;
   // v5.3.0: Tidal gravitational stress on hull near Kerr black holes / Sgr A* (0..1)
   float tidalStrain = 0.0f;
+  // Скорость радиационного слива щита (ед./с) от последнего applyRadiation:
+  // HUD-подпись -%/s (#319). 0 вне радиационной зоны.
+  float radiationDps = 0.0f;
 };
 
 // === Ship Customization & Shipyard === (v3.11.0)
@@ -236,6 +239,7 @@ inline float hullWear(const ShipState& s) {
 }
 
 inline void applyRadiation(ShipState& s, float dt, bool inZone, float dmgK = 1.0f) {
+  s.radiationDps = inZone ? kPulsarDamagePerSec * dmgK : 0.0f;  // #319: HUD-цифра темпа
   if (!inZone) return;
   const float dmg = kPulsarDamagePerSec * dmgK * dt;
   s.shield -= dmg;

@@ -85,8 +85,10 @@ int main() {
   astro::ShipState zoneShip;
   astro::ship::applyRadiation(zoneShip, 2.5f, true);
   AssertNear(zoneShip.shield, 75.0f, 0.0001f, "shield after 2.5s in pulsar zone");
+  AssertNear(zoneShip.radiationDps, 10.0f, 0.0001f, "radiation dps published for HUD (#319)");
   astro::ship::applyRadiation(zoneShip, 1.0f, false);
   AssertNear(zoneShip.shield, 75.0f, 0.0001f, "shield unchanged outside zone");
+  AssertNear(zoneShip.radiationDps, 0.0f, 0.0001f, "radiation dps cleared outside zone");
   zoneShip.fuel = 50.0f;
   astro::ship::updateFuel(zoneShip, 3.0f, true);
   AssertNear(zoneShip.fuel, 56.0f, 0.0001f, "fuel regenerated near a star");

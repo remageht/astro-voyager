@@ -402,8 +402,14 @@ void AppGL::drawContextualFlightHud() {
     dl->PathStroke(fuCol, 0, 2.5f);
 
     // Numeric readouts
-    char shBuf[64];
-    std::snprintf(shBuf, sizeof(shBuf), "SHD  %.0f%%", m_ship.shield);
+    char shBuf[80];
+    // #319: числовая скорость радиационного слива щита (%/с от максимума).
+    if (m_ship.radiationDps > 0.01f) {
+      std::snprintf(shBuf, sizeof(shBuf), "SHD  %.0f%% -%.1f%%/s", m_ship.shield,
+                    static_cast<double>(m_ship.radiationDps / m_shieldMax * 100.0f));
+    } else {
+      std::snprintf(shBuf, sizeof(shBuf), "SHD  %.0f%%", m_ship.shield);
+    }
     dl->AddText(ImVec2(ctr.x + 95.0f, ctr.y - 18.0f), shCol, shBuf);
     char huBuf[64];
     std::snprintf(huBuf, sizeof(huBuf), "HULL %.0f%%", m_ship.hull);
@@ -595,6 +601,32 @@ void AppGL::drawContextualFlightHud() {
     }
   }
 
+  // 4.4 (#319): отстыковка кнопкой при состыковке и закрытой верфи (та же
+  // startUndockSequence, что клавиша K в доке). С верфью открытой кнопка не
+  // нужна — там своя отстыковка в Services.
+  if (m_ship.isDocked && !m_shipyardOpen && !m_shipTerminalOpen && !m_jumpCine &&
+      m_dockAnimState == DockAnimState::None) {
+    ImGui::SetNextWindowPos(ImVec2(ctr.x, ctr.y + 60.0f), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.92f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.22f, 0.74f, 0.97f, 0.85f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.02f, 0.035f, 0.06f, 0.92f));
+    ImGuiWindowFlags undockFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_AlwaysAutoResize;
+    if (ImGui::Begin("##ZeroUndock", nullptr, undockFlags)) {
+      ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.30f, 0.65f, 0.95f));
+      if (ImGui::Button(uiRu("[K] Отстыковка", "[K] Undock"))) {
+        startUndockSequence();
+      }
+      ImGui::PopStyleColor();
+    }
+    ImGui::End();
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
+  }
+
   // 4.5 (#135 Zero-UI warp plate): в глубоком космосе m_hudActionAlpha == 0 и
   // контекстный HUD оставлял игрока без варп-кнопки. Компактная пластина
   // слева сверху дублирует X-хоткей мышью.
@@ -676,6 +708,18 @@ void AppGL::drawContextualFlightHud() {
           m_photoMode = !m_photoMode;
           if (m_photoMode) m_hideUI = true;
         }
+      }
+      // #319: тур (T) и скрытие UI (H) — в Zero-UI были только клавишами.
+      if (ImGui::Button(m_tour.active() ? uiRu("Стоп-тур", "Stop tour")
+                                        : uiRu("Тур (T)", "Tour (T)"))) {
+        if (m_tour.active())
+          stopCineTour();
+        else
+          startCineTour();
+      }
+      ImGui::SameLine();
+      if (ImGui::Button(uiRu("[H] Скрыть UI", "[H] Hide UI"))) {
+        m_hideUI = true;
       }
     }
     ImGui::End();

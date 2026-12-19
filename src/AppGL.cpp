@@ -9026,8 +9026,15 @@ void AppGL::drawShipHud() {
     ImGui::PopStyleColor();
     ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
                           ImVec4(0.25f, 0.6f, 1.0f, 1.0f));
-    std::snprintf(buf, sizeof(buf), "%s %.0f", uiRu("Щиты", "Shields"),
-                  m_ship.shield);
+    // #319: скорость радиационного слива щита числом на баре щита.
+    if (m_ship.radiationDps > 0.01f) {
+      std::snprintf(buf, sizeof(buf), "%s %.0f (-%.1f%%/s)", uiRu("Щиты", "Shields"),
+                    m_ship.shield,
+                    static_cast<double>(m_ship.radiationDps / m_shieldMax * 100.0f));
+    } else {
+      std::snprintf(buf, sizeof(buf), "%s %.0f", uiRu("Щиты", "Shields"),
+                    m_ship.shield);
+    }
     ImGui::ProgressBar(m_ship.shield / m_shieldMax, ImVec2(180.0f, 12.0f), buf);
     ImGui::PopStyleColor();
     ImGui::PushStyleColor(ImGuiCol_PlotHistogram,
