@@ -56,6 +56,13 @@ class ExpeditionState {
   // 0 until the player picks an ending at the M13 finale.
   int finaleChoice = kFinaleUnset;
   int egorkaStance = 1;  // Dignity route stance: 0 supported, 1 ignored, 2 laughed
+  // #323: мягкий дедлайн-метагейм — накопленное время текущей главы (сек).
+  // Только информирует (трекер), штрафов нет; сброс при смене главы.
+  double chapterElapsedSec = 0.0;
+
+  void tickChapter(double dtSec);
+  double chapterParSec() const;   // мягкий срок текущей главы, 0 = без срока
+  bool chapterOverPar() const;
 
   void markVisited(const std::string& stationId);  // advances chapters
   void setChapter(int index);                      // jump to unlocked chapter
@@ -66,9 +73,10 @@ class ExpeditionState {
   std::string statusEn() const;
 };
 
-// Flat text serialization: version=2, chapterIndex=<int>, introSeen=<0|1>,
-// finaleChoice=<0|1|2> - tolerant parser mirroring SaveGame style. Files
-// without a version key are legacy (6-chapter) saves and are shifted by one.
+// Flat text serialization: version=3, chapterIndex=<int>, introSeen=<0|1>,
+// finaleChoice=<0|1|2>, chapterElapsedSec=<float> - tolerant parser mirroring
+// SaveGame style. Files without a version key are legacy (6-chapter) saves
+// and are shifted by one; missing chapterElapsedSec defaults to 0.
 std::string serializeExpedition(const ExpeditionState& st);
 bool deserializeExpedition(const std::string& text, ExpeditionState& out);
 

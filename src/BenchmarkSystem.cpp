@@ -103,6 +103,10 @@ BenchmarkResult BenchmarkCollector::computeResults() const {
   res.pointOnePercentLowFps = percentileFps(sorted, 99.9f);
   res.p99FrameTimeMs = percentileMs(sorted, 99.0f);
   res.p95FrameTimeMs = percentileMs(sorted, 95.0f);
+  // Frame-budget verdicts (#323): p95 against 60fps/30fps budgets.
+  res.budget60Pass = res.p95FrameTimeMs <= 16.7f;
+  res.budget30Pass = res.p95FrameTimeMs <= 33.3f;
+  res.budgetHeadroom60Percent = (16.7f - res.avgFrameTimeMs) / 16.7f * 100.0f;
 
   double varSum = 0.0;
   for (float v : ms) varSum += (static_cast<double>(v) - avgMs) *
@@ -138,6 +142,9 @@ std::string BenchmarkCollector::serializeJson(const BenchmarkResult& r) const {
   os << "  \"avgFrameTimeMs\": " << r.avgFrameTimeMs << ",\n";
   os << "  \"p99FrameTimeMs\": " << r.p99FrameTimeMs << ",\n";
   os << "  \"p95FrameTimeMs\": " << r.p95FrameTimeMs << ",\n";
+  os << "  \"budget60Pass\": " << (r.budget60Pass ? 1 : 0) << ",\n";
+  os << "  \"budget30Pass\": " << (r.budget30Pass ? 1 : 0) << ",\n";
+  os << "  \"budgetHeadroom60Percent\": " << r.budgetHeadroom60Percent << ",\n";
   os << "  \"totalDrawCalls\": " << r.totalDrawCalls << ",\n";
   os << "  \"culledDrawCalls\": " << r.culledDrawCalls << ",\n";
   os << "  \"frameTimeStdDevMs\": " << r.frameTimeStdDevMs << ",\n";
@@ -167,6 +174,9 @@ std::string BenchmarkCollector::formatAsciiReport(const BenchmarkResult& r) cons
   os << "1% Low FPS: " << r.onePercentLowFps << "\n";
   os << "0.1% Low FPS: " << r.pointOnePercentLowFps << "\n";
   os << "Avg Frame Time: " << r.avgFrameTimeMs << " ms  (P95: " << r.p95FrameTimeMs << " ms, P99: " << r.p99FrameTimeMs << " ms)\n";
+  os << "Budget 60fps (p95<=16.7ms): " << (r.budget60Pass ? "PASS" : "FAIL")
+     << " (avg headroom " << r.budgetHeadroom60Percent << "%)\n";
+  os << "Budget 30fps (p95<=33.3ms): " << (r.budget30Pass ? "PASS" : "FAIL") << "\n";
   os << "Draw calls: " << r.totalDrawCalls << " (Culled: " << r.culledDrawCalls << ")\n";
   os << "Frame time stddev: " << r.frameTimeStdDevMs << " ms\n";
   if (!r.perStationAvgFps.empty()) {

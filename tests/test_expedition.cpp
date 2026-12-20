@@ -305,6 +305,60 @@ int main() {
     }
   }
 
+  // Test 10 (#323): soft chapter deadline - tick, par, reset on advance, persist.
+  {
+    ExpeditionState st;
+    if (st.chapterParSec() <= 0.0 || st.chapterOverPar()) {
+      std::cerr << "Test 10 failed: fresh chapter must have a par and not be over\n";
+      return 1;
+    }
+    st.tickChapter(120.0);
+    st.tickChapter(-5.0);  // negative dt ignored
+    if (st.chapterElapsedSec != 120.0) {
+      std::cerr << "Test 10 failed: tick did not accumulate: " << st.chapterElapsedSec
+                << "\n";
+      return 1;
+    }
+    st.tickChapter(1000.0);
+    if (!st.chapterOverPar()) {
+      std::cerr << "Test 10 failed: elapsed beyond par must flag over-par\n";
+      return 1;
+    }
+    st.markVisited("sol");  // advance to fleet: timer resets for the new chapter
+    if (st.chapterIndex != 1 || st.chapterElapsedSec != 0.0 || st.chapterOverPar()) {
+      std::cerr << "Test 10 failed: advance must reset the chapter timer\n";
+      return 1;
+    }
+    st.tickChapter(42.5);
+    ExpeditionState reloaded;
+    if (!deserializeExpedition(serializeExpedition(st), reloaded) ||
+        reloaded.chapterElapsedSec != 42.5) {
+      std::cerr << "Test 10 failed: chapter elapsed did not persist\n";
+      return 1;
+    }
+    // Legacy file without the key defaults to zero elapsed.
+    ExpeditionState legacy;
+    if (!deserializeExpedition("version=2\nchapterIndex=1\nintroSeen=1\n", legacy) ||
+        legacy.chapterElapsedSec != 0.0) {
+      std::cerr << "Test 10 failed: legacy save must default elapsed to 0\n";
+      return 1;
+    }
+    // Finale chapter has no par and never ticks over.
+    ExpeditionState fin;
+    fin.markVisited("sol");
+    fin.markVisited("dock-dragon");
+    fin.markVisited("sgra");
+    fin.markVisited("m87");
+    fin.markVisited("qso-3c273");
+    fin.markVisited("m13");
+    fin.tickChapter(99999.0);
+    if (!fin.finished() || fin.chapterParSec() != 0.0 || fin.chapterOverPar() ||
+        fin.chapterElapsedSec != 0.0) {
+      std::cerr << "Test 10 failed: finale must not tick or flag over-par\n";
+      return 1;
+    }
+  }
+
   std::cout << "test_expedition: ALL PASS\n";
   return 0;
 }

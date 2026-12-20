@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <iomanip>
 #include <sstream>
 
 namespace astro {
@@ -199,6 +200,28 @@ void ExpeditionState::markVisited(const std::string& stationId) {
   // сюжет завершён (finished чует индекс последней главы).
   ++chapterIndex;
   maxUnlockedChapter = std::max(maxUnlockedChapter, chapterIndex);
+  chapterElapsedSec = 0.0;  // #323: следующая глава стартует с нуля
+}
+
+void ExpeditionState::tickChapter(double dtSec) {
+  if (dtSec <= 0.0 || finished()) return;
+  if (chapterIndex < 0 ||
+      chapterIndex >= static_cast<int>(expeditionChapters().size())) return;
+  chapterElapsedSec += dtSec;
+}
+
+double ExpeditionState::chapterParSec() const {
+  // Мягкие сроки по главам (сек): земля/флот/сгра/орбита/квазар/m13/финал.
+  static constexpr double kParSec[] = {600.0, 900.0, 900.0, 1500.0, 1500.0, 1800.0, 0.0};
+  if (chapterIndex < 0 ||
+      chapterIndex >= static_cast<int>(expeditionChapters().size())) return 0.0;
+  const size_t idx = static_cast<size_t>(chapterIndex);
+  return idx < (sizeof(kParSec) / sizeof(kParSec[0])) ? kParSec[idx] : 0.0;
+}
+
+bool ExpeditionState::chapterOverPar() const {
+  const double par = chapterParSec();
+  return par > 0.0 && chapterElapsedSec > par;
 }
 
 void ExpeditionState::setChapter(int index) {
@@ -206,6 +229,7 @@ void ExpeditionState::setChapter(int index) {
   if (index >= 0 && index <= maxUnl &&
       index < static_cast<int>(expeditionChapters().size())) {
     chapterIndex = index;
+    chapterElapsedSec = 0.0;  // #323: реплей главы — с чистого таймера
   }
 }
 
@@ -244,13 +268,15 @@ std::string ExpeditionState::statusEn() const {
 
 std::string serializeExpedition(const ExpeditionState& st) {
   std::ostringstream os;
-  os << "# expedition state (version=2)\n";
-  os << "version=2\n";
+  os << "# expedition state (version=3)\n";
+  os << "version=3\n";
   os << "chapterIndex=" << st.chapterIndex << "\n";
   os << "maxUnlockedChapter=" << std::max(st.maxUnlockedChapter, st.chapterIndex) << "\n";
   os << "introSeen=" << (st.introSeen ? 1 : 0) << "\n";
   os << "finaleChoice=" << st.finaleChoice << "\n";
   os << "egorkaStance=" << st.egorkaStance << "\n";
+  os << "chapterElapsedSec=" << std::fixed << std::setprecision(1)
+     << st.chapterElapsedSec << "\n";
   return os.str();
 }
 
@@ -298,6 +324,12 @@ bool deserializeExpedition(const std::string& text, ExpeditionState& out) {
     } else if (key == "egorkaStance") {
       probe.egorkaStance = std::atoi(val.c_str());
       if (probe.egorkaStance < 0 || probe.egorkaStance > 2) probe.egorkaStance = 1;
+      any = true;
+    } else if (key == "chapterElapsedSec") {
+      probe.chapterElapsedSec = std::atof(val.c_str());
+      if (probe.chapterElapsedSec < 0.0 || probe.chapterElapsedSec > 1e9) {
+        probe.chapterElapsedSec = 0.0;
+      }
       any = true;
     }
   }

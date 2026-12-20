@@ -117,6 +117,32 @@ int main() {
     std::cout << "PASS: Test 4 extended telemetry metrics (p95/p99 frame time & draw culling)\n";
   }
 
+  // Test 5 (#323): frame-budget verdicts (60fps pass / 30fps-only pass).
+  {
+    BenchmarkCollector fast;
+    for (int i = 0; i < 120; ++i) fast.recordFrame(0.016f, "sol");
+    BenchmarkResult rf = fast.computeResults();
+    if (!rf.budget60Pass || !rf.budget30Pass) {
+      std::cerr << "PASS_FAIL: Test 5 fast should pass both budgets\n"; return 1;
+    }
+    if (rf.budgetHeadroom60Percent <= 0.0f) {
+      std::cerr << "PASS_FAIL: Test 5 fast headroom should be positive\n"; return 1;
+    }
+    BenchmarkCollector slow;
+    for (int i = 0; i < 120; ++i) slow.recordFrame(0.025f, "sol");  // 25ms = 40fps
+    BenchmarkResult rs = slow.computeResults();
+    if (rs.budget60Pass || !rs.budget30Pass) {
+      std::cerr << "PASS_FAIL: Test 5 slow should fail 60 but pass 30\n"; return 1;
+    }
+    if (fast.serializeJson(rf).find("\"budget60Pass\": 1") == std::string::npos) {
+      std::cerr << "PASS_FAIL: Test 5 json budget60Pass\n"; return 1;
+    }
+    if (fast.formatAsciiReport(rf).find("Budget 60fps") == std::string::npos) {
+      std::cerr << "PASS_FAIL: Test 5 ascii budget line\n"; return 1;
+    }
+    std::cout << "PASS: Test 5 frame-budget verdicts\n";
+  }
+
   std::cout << "ALL BENCHMARK TESTS PASSED\n";
   return 0;
 }

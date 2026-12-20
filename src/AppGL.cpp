@@ -665,6 +665,7 @@ int AppGL::run() {
                                        m_camera.position.y * m_camera.position.y +
                                        m_camera.position.z * m_camera.position.z);
       m_missions.onDeepSpacePosition(camDist);
+      m_expedition.tickChapter(simDt);  // #323: мягкий таймер главы (полёт, не меню)
       if (m_sceneManager && m_sceneManager->getCurrentStation()) {
         const Station* st = m_sceneManager->getCurrentStation();
         if (st->type == StationType::BlackHole || st->type == StationType::Pulsar) {
@@ -5993,6 +5994,28 @@ void AppGL::drawMissionHud() {
                            uiRu(ch->goalRu.c_str(), ch->goalEn.c_str()));
         ImGui::PopTextWrapPos();
         ImGui::SetWindowFontScale(1.0f);
+        // #323: мягкий дедлайн главы — только информация, штрафов нет.
+        {
+          const double par = m_expedition.chapterParSec();
+          if (par > 0.0) {
+            char tBuf[160];
+            const int el = static_cast<int>(m_expedition.chapterElapsedSec);
+            const int pr = static_cast<int>(par);
+            std::snprintf(tBuf, sizeof(tBuf), "%s: %d:%02d / %s %d:%02d%s",
+                          uiRu("Время главы", "Chapter time"), el / 60, el % 60,
+                          uiRu("мягкий срок", "soft deadline"), pr / 60, pr % 60,
+                          m_expedition.chapterOverPar()
+                              ? uiRu(" · срок превышен (без штрафов)",
+                                     " · over (no penalty)")
+                              : "");
+            ImGui::SetWindowFontScale(0.85f);
+            ImGui::TextColored(m_expedition.chapterOverPar()
+                                   ? ImVec4(0.95f, 0.75f, 0.30f, 1.0f)
+                                   : ImVec4(0.55f, 0.62f, 0.72f, 0.9f),
+                               "%s", tBuf);
+            ImGui::SetWindowFontScale(1.0f);
+          }
+        }
       }
 
       // 1.5. «Первый рейс»: онбординг-цепочка первых достижений; видна,

@@ -26,6 +26,10 @@ struct BenchmarkResult {
   float avgFrameTimeMs = 0.0f;
   float p99FrameTimeMs = 0.0f;
   float p95FrameTimeMs = 0.0f;
+  // Frame-budget verdicts (#323): p95 within 60fps / 30fps budgets.
+  bool budget60Pass = false;
+  bool budget30Pass = false;
+  float budgetHeadroom60Percent = 0.0f;  // (16.7ms - avg) / 16.7ms, may be negative
   int totalDrawCalls = 0;
   int culledDrawCalls = 0;
   std::unordered_map<std::string, float> perStationAvgFps;
