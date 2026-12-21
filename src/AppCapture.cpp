@@ -760,11 +760,20 @@ int AppGL::captureWorkshopCheck(const std::string& outDir) {
     app.m_window->swapBuffers();
   };
 
-  renderAndSave(3, 0, "workshop_dreadnought_pbr.png");
-  renderAndSave(0, 1, "workshop_dart_clay.png");
-  renderAndSave(13, 0, "workshop_colony_park_pbr.png");
-  renderAndSave(51, 0, "workshop_warp_core_pbr.png");
-  renderAndSave(55, 0, "workshop_jumpgate_pbr.png");
+  auto renderModel = [&](const char* id, int renderMode, const std::string& filename) {
+    const int idx = AppGL::findWorkshopModelIndex(id);
+    if (idx < 0) {
+      std::cout << "Workshop capture: model id not found: " << id << std::endl;
+      return;
+    }
+    renderAndSave(idx, renderMode, filename);
+  };
+
+  renderModel("mining_dreadnought", 0, "workshop_dreadnought_pbr.png");
+  renderModel("dart", 1, "workshop_dart_clay.png");
+  renderModel("colony_park", 0, "workshop_colony_park_pbr.png");
+  renderModel("warp_core", 0, "workshop_warp_core_pbr.png");
+  renderModel("jumpgate", 0, "workshop_jumpgate_pbr.png");
 
   app.m_menuPage = 0;
   for (int frame = 0; frame < 6; ++frame) {

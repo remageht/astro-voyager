@@ -3542,12 +3542,12 @@ static const WorkshopAssetEntry kWorkshopCatalog[] = {
    "Analytical gravitational tensor field simulator used by flight computers to balance warp bubble symmetry."},
 
   {"jumpgate", "Орбитальные гиперврата перехода", "Orbital Hypergate / Warp Jumpgate", 2,
-   "res/models/jumpgate.obj", "res/models/jumpgate", nullptr, 12.0f,
+   "res/models/jumpgate.obj", "res/models/jumpgate", nullptr, 6.0f,
    "Орбитальные врата гиперпространственного перехода диаметром 9.2м с 8 квантовыми эмиттерами, стыковочными шлюзами и навигационными маяками. Открывают стабильный транзитный коридор сквозь релятивистский космос.",
    "Orbital hypergate megastructure (9.2m ring, 7.48m clear aperture) featuring 8 quantum plasma emitters, docking locks, and navigation beacons for zero-inertia interstellar transit."},
 
   {"station_megastructure", "Орбитальная Мегаструктура", "Orbital Megastructure", 2,
-   "res/models/station_megastructure.obj", "res/models/station_megastructure", nullptr, 16.0f,
+   "res/models/station_megastructure.obj", "res/models/station_megastructure", nullptr, 7.0f,
    "Исполинская модульная орбитальная станция с двумя встречно-вращающимися кольцами искусственной гравитации, причалами дредноутов и солнечными фермами.",
    "Colossal modular orbital starbase featuring dual counter-rotating gravity tori, docking cradles, and expansive photovoltaic arrays."},
 
@@ -3630,8 +3630,9 @@ void drawWorkshopTurntableGrid(Shader* shader, const glm::mat4& vp, const glm::v
 
   if (s_gridVao != 0 && shader) {
     glm::mat4 gridModel = glm::translate(glm::mat4(1.0f), glm::vec3(target.x, floorY, target.z));
-    glm::mat4 gridMvp = vp * gridModel;
-    shader->setUniformMat4f("u_MVP", gridMvp);
+    // ship.vert applies u_Model itself (gl_Position = u_MVP * u_Model * p):
+    // pass view-projection only, same contract as the model draw below.
+    shader->setUniformMat4f("u_MVP", vp);
     shader->setUniformMat4f("u_Model", gridModel);
     shader->setUniformMat4f("u_ShipInv", glm::inverse(gridModel));
     shader->setUniform1f("u_Explode", 0.0f);
@@ -3646,6 +3647,14 @@ void drawWorkshopTurntableGrid(Shader* shader, const glm::mat4& vp, const glm::v
   }
 }
 }  // namespace
+
+int AppGL::findWorkshopModelIndex(const char* id) {
+  if (!id || !id[0]) return -1;
+  for (size_t i = 0; i < kWorkshopCatalogCount; ++i) {
+    if (std::strcmp(kWorkshopCatalog[i].id, id) == 0) return static_cast<int>(i);
+  }
+  return -1;
+}
 
 void AppGL::loadWorkshopModel(int modelIdx) {
   if (modelIdx < 0 || modelIdx >= static_cast<int>(kWorkshopCatalogCount)) return;
@@ -3840,38 +3849,38 @@ void AppGL::renderWorkshop3D(int width, int height, double time) {
       float maxDim = std::max({dims.x, dims.y, dims.z, 0.01f});
       float targetScale = 2.8f / maxDim;
       if (useCanvas && viewH > 0) {
-        // Fit по проекции габаритов в камере: равномерный коэффицент по аспекту
-        // усыхал диагональные модели (Дротик), а дисковые всё равно клипил.
-        const float refDist = kWorkshopCatalog[m_workshopModelIdx].defaultDist > 0.0f
-                                  ? kWorkshopCatalog[m_workshopModelIdx].defaultDist
-                                  : m_workshopDist;
+        // Fit по реальной проекции AABB в clip-space (с перспективным делением):
+        // габариты в view-space не учитывали перспективу, поэтому плоские
+        // широкие модели (warp_core) клипались по краям канваса.
         const glm::vec3 halfExt = dims * (0.5f * targetScale);
-        float minX = 1e9f, maxX = -1e9f, minY = 1e9f, maxY = -1e9f;
+        float maxAbsX = 0.0f, maxAbsY = 0.0f;
+        bool behind = false;
         for (int c = 0; c < 8; ++c) {
           const glm::vec3 corner((c & 1) ? halfExt.x : -halfExt.x,
                                  (c & 2) ? halfExt.y : -halfExt.y,
                                  (c & 4) ? halfExt.z : -halfExt.z);
-          const glm::vec4 vc = view * glm::vec4(corner, 1.0f);
-          minX = std::min(minX, vc.x);
-          maxX = std::max(maxX, vc.x);
-          minY = std::min(minY, vc.y);
-          maxY = std::max(maxY, vc.y);
+          const glm::vec4 clip = vp * glm::vec4(corner, 1.0f);
+          if (clip.w <= 1e-4f) {
+            behind = true;
+            continue;
+          }
+          maxAbsX = std::max(maxAbsX, std::abs(clip.x / clip.w));
+          maxAbsY = std::max(maxAbsY, std::abs(clip.y / clip.w));
         }
-        const float tanV = std::tan(glm::radians(21.0f));
-        const float visW = 2.0f * refDist * tanV * aspect;
-        const float visH = 2.0f * refDist * tanV;
-        float fit = 1.0f;
-        if (maxX > minX) fit = std::min(fit, 0.86f * visW / (maxX - minX));
-        if (maxY > minY) fit = std::min(fit, 0.86f * visH / (maxY - minY));
-        targetScale *= std::clamp(fit, 0.5f, 1.0f);
+        const float extent = std::max(maxAbsX, maxAbsY);
+        if (!behind && extent > 1e-4f) {
+          targetScale *= std::clamp(0.86f / extent, 0.35f, 1.0f);
+        }
       }
 
       glm::mat4 modelMat = glm::translate(glm::mat4(1.0f), target);
       modelMat = glm::scale(modelMat, glm::vec3(targetScale));
       modelMat = glm::translate(modelMat, -m_workshopModel.center());
 
-      glm::mat4 mvp = vp * modelMat;
-      m_workshopShader->setUniformMat4f("u_MVP", mvp);
+      // ship.vert computes gl_Position = u_MVP * (u_Model * p), so u_MVP must
+      // stay the view-projection only. Passing vp * modelMat applied the model
+      // transform twice (scale squared): warp_core clipped, jumpgate shrank.
+      m_workshopShader->setUniformMat4f("u_MVP", vp);
       m_workshopShader->setUniformMat4f("u_Model", modelMat);
       m_workshopShader->setUniformMat4f("u_ShipInv", glm::inverse(modelMat));
       m_workshopShader->setUniform1f("u_Explode", m_workshopExplode);

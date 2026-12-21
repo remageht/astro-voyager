@@ -1208,6 +1208,16 @@ foreach ($ms in $modularSuites) {
     }
 }
 
+# Unified hull style pipeline (v5.2): every manufactured PBR set shares the
+# warp cruiser's industrial language (panels, seams, grime, copper accents).
+$stylePass = Read-File 'tools/unified_style_pass.mjs'
+$showcasePy = Read-File 'tools/render_pbr_showcase.py'
+$styleDoc = Read-File 'docs/UNIFIED-STYLE.md'
+Check 'unified style pass tool exists' (($stylePass -match 'export function restyleMaps') -and ($stylePass -match 'panelPitchPx') -and ($stylePass -match 'gradeColor'))
+Check 'unified style keeps warp_ship benchmark excluded' ($stylePass -match "warp_ship',\s*// benchmark")
+Check 'unified showcase renderer exists' (($showcasePy -match 'UnifiedPBR') -and ($showcasePy -match 'Emission Strength'))
+Check 'unified style doc generated with all assets' (($styleDoc -match 'Unified Hull Style') -and ($styleDoc -match '\| station \|') -and ($styleDoc -match '\| dart \|') -and ($styleDoc -match '\| ring_ship \|') -and ($styleDoc -match '\| shuttle \|'))
+
 if ($script:fail -gt 0) { Write-Output ''; Write-Output ($script:fail.ToString() + ' check(s) FAILED'); exit 1 }
 Write-Output ''
 Write-Output 'All checks passed.'

@@ -87,6 +87,8 @@ class AppGL {
   static int captureIntroCheck(const std::string& outDir);
   static int captureWorkshopCheck(const std::string& outDir);
   static int captureEarthCheck(const std::string& outDir);
+  // Stable catalog lookup by model id (capture harness must not hardcode indices).
+  static int findWorkshopModelIndex(const char* id);
 
   // === Perf Benchmark Harness === (Stage 4, public entry for CLI)
   void enableBenchmarkMode(float durationSec, const std::string& outPath,
