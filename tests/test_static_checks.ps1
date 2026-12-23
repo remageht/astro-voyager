@@ -881,6 +881,8 @@ Check 'computing branch gates purchase' ((($compCpp -match 'advanceComputing') -
 Check 'computing bonuses wired into sim' ((($appCpp -match 'totalResearchBonusPercent\(\)') -and ($appCpp -match 'totalPassiveRpPerMin\(\)')) -and ($appCpp -match 'totalWarpRechargeBoost\(\)'))
 Check 'computing tier saved' (((Read-File 'src/SaveGame.cpp') -match 'computingTier') -and ((Read-File 'tests/test_save.cpp') -match 'computingTier'))
 Check 'quantum frontier achievement' ((($appCpp -match 'st\.computingTier') -and ((Read-File 'src/Achievements.cpp') -match 'quantum_frontier')) -and ((Read-File 'tests/test_achievements.cpp') -match 'quantum_frontier'))
+Check 'slides back navigation' (($appCpp -match 'ImGuiKey_LeftArrow') -and ($appCpp -match 'm_slideAnimIdx = -1'))
+Check 'slides progress dots player only' ((($appCpp -match 'hint-strip clicks toggle autoplay') -and ($appCpp -match 'dl->AddCircleFilled')) -and ($appCpp -match 'm_slidesIdx \+ 1, total'))
 Check 'achievements counter not hardcoded' (($appCpp -notmatch 'Achievements: %d/[0-9]') -and ($appCpp -match 'allAchievementIds\(\)\.size'))
 
 # --- Issue #187: Active assertions in tests and CI ctest gate ---

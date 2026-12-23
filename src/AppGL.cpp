@@ -5398,12 +5398,35 @@ void AppGL::drawSlidesOverlay() {
     m_slideAutoPlay = !m_slideAutoPlay;
   }
 
+  // Back navigation (#330): Left / Backspace (and mouse X1) return one slide,
+  // so a stray double-click no longer loses a slide for good.
+  const bool backPressed =
+      ImGui::IsKeyPressed(ImGuiKey_LeftArrow, false) ||
+      ImGui::IsKeyPressed(ImGuiKey_Backspace, false) ||
+      ImGui::IsMouseClicked(3);
+  bool mouseAdvance = ImGui::IsMouseClicked(0);
+  if (playerLayout && !hasVideo && mouseAdvance) {
+    // Clicking the hint strip toggles autoplay instead of advancing: the
+    // invisible button drawn later could never win this click, because
+    // advance handling returned before it (#330).
+    const float stripUi = std::max(1.0f, disp.y / 1080.0f);
+    if (io.MousePos.y >= disp.y - 64.0f * stripUi) {
+      m_slideAutoPlay = !m_slideAutoPlay;
+      mouseAdvance = false;
+    }
+  }
   const bool advancePressed =
       ImGui::IsKeyPressed(ImGuiKey_Space, false) ||
       ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-      ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) ||
-      ImGui::IsMouseClicked(0);
+      ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false) || mouseAdvance;
   const bool skip = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+
+  if (backPressed && !m_slidesPreroll && m_slidesIdx > 0) {
+    --m_slidesIdx;
+    m_slideAnimIdx = -1;  // restart typewriter/Ken-Burns for the revisited slide
+    invalidateVideoSlide();
+    return;
+  }
 
   std::string bodyStorage;
   const char* bodyTxt = uiRu(sl.textRu.c_str(), sl.textEn.c_str());
@@ -5798,14 +5821,14 @@ void AppGL::drawSlidesOverlay() {
       if (m_slideAutoPlay && !hasVideo) {
         double rem = std::max(0.0, readingDuration - timeSinceDone);
         snprintf(hintBuf, sizeof(hintBuf), "%s  |  %s [%.1fs] (%s)",
-                 m_slidesIntro ? uiRu("Пробел - далее (ещё раз - следующий), Esc - пропуск", "Space - next (again - next slide), Esc - skip")
+                 m_slidesIntro ? uiRu("Пробел - далее (ещё раз - следующий), ← - назад, Esc - пропуск", "Space - next (again - next slide), Left - back, Esc - skip")
                                : uiRu("Пробел - продолжить", "Space - continue"),
                  uiRu("Автопрокрутка: ВКЛ", "Auto-advance: ON"),
                  textDone ? rem : readingDuration,
                  uiRu("Tab: пауза", "Tab: pause"));
       } else if (!hasVideo) {
         snprintf(hintBuf, sizeof(hintBuf), "%s  |  %s (%s)",
-                 m_slidesIntro ? uiRu("Пробел - далее (ещё раз - следующий), Esc - пропуск", "Space - next (again - next slide), Esc - skip")
+                 m_slidesIntro ? uiRu("Пробел - далее (ещё раз - следующий), ← - назад, Esc - пропуск", "Space - next (again - next slide), Left - back, Esc - skip")
                                : uiRu("Пробел - продолжить", "Space - continue"),
                  uiRu("Автопрокрутка: ПАУЗА", "Auto-advance: PAUSED"),
                  uiRu("Tab: вкл", "Tab: resume"));
@@ -5829,14 +5852,38 @@ void AppGL::drawSlidesOverlay() {
                 hintBuf);
 
     if (playerLayout && !hasVideo) {
+      // Hover tooltip only: the click itself is handled in the input stage
+      // above (hint-strip clicks toggle autoplay instead of advancing).
       ImGui::SetCursorScreenPos(ImVec2(hintPos.x - 15.0f, hintPos.y - 4.0f));
       ImGui::InvisibleButton("##autoPlayToggleBtn", ImVec2(hintW + 30.0f, hintPx + 10.0f));
-      if (ImGui::IsItemClicked()) {
-        m_slideAutoPlay = !m_slideAutoPlay;
-      }
       if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("%s", uiRu("Нажмите для переключения автопрокрутки (горячая клавиша: Tab или A)",
                                      "Click to toggle auto-advance (hotkey: Tab or A)"));
+      }
+    }
+
+    // #330: slide progress — dots + counter, player branch only (the harness
+    // drawing path stays byte-stable for screenshot refs).
+    {
+      const int total = static_cast<int>(m_slidesCurrent.size());
+      if (total > 1) {
+        const float dotR = std::max(3.0f, 4.0f * ui);
+        const float dotGap = dotR * 4.2f;
+        const float dotsW = dotGap * static_cast<float>(total - 1);
+        const float dotsY = 34.0f * ui;
+        for (int i = 0; i < total; ++i) {
+          const float cx = disp.x * 0.5f - dotsW * 0.5f + dotGap * static_cast<float>(i);
+          const bool cur = i == m_slidesIdx;
+          dl->AddCircleFilled(ImVec2(cx, dotsY), cur ? dotR * 1.35f : dotR,
+                              cur ? IM_COL32(255, 191, 71, 255) : IM_COL32(140, 150, 170, 160),
+                              16);
+        }
+        char cntBuf[32];
+        std::snprintf(cntBuf, sizeof(cntBuf), "%d / %d", m_slidesIdx + 1, total);
+        const float cntPx = std::max(13.0f, 15.0f * ui);
+        const float cntW = font->CalcTextSizeA(cntPx, FLT_MAX, 0.0f, cntBuf).x;
+        dl->AddText(font, cntPx, ImVec2(disp.x - cntW - 22.0f * ui, 20.0f * ui),
+                    IM_COL32(170, 190, 210, 220), cntBuf);
       }
     }
   }
