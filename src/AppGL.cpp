@@ -5617,14 +5617,24 @@ void AppGL::drawSlidesOverlay() {
     // screen height, stays aspect-fit, and the body moves into a glass panel.
     ImFont* font = m_cineFont ? m_cineFont : ImGui::GetFont();
     const float ui = std::max(1.0f, disp.y / 1080.0f);
-    const float bodyPx = 26.0f * ui;
+    float bodyPx = 26.0f * ui;
     const float headPx = 30.0f * ui;
-    const float lineH = bodyPx * 1.35f;
     const float pad = 24.0f * ui;
     const float gap = 18.0f * ui;
     const float textW = disp.x * 0.76f - 2.0f * pad;
-    const std::vector<SlideTextLine> lines =
-        slideWrapText(font, bodyPx, textW, bodyTxt ? bodyTxt : "", 6);
+    // #331: never ellipsize a long slide. Measure the full wrap first and
+    // shrink the body font (floor 15px at 1080p scale) until it fits 6 lines;
+    // only if even the floor font overflows does the old 6-line cap apply.
+    std::vector<SlideTextLine> lines =
+        slideWrapText(font, bodyPx, textW, bodyTxt ? bodyTxt : "", 1000);
+    while (lines.size() > 6 && bodyPx > 15.0f * ui) {
+      bodyPx = std::max(15.0f * ui, bodyPx * 0.92f);
+      lines = slideWrapText(font, bodyPx, textW, bodyTxt ? bodyTxt : "", 1000);
+    }
+    if (lines.size() > 6) {
+      lines = slideWrapText(font, bodyPx, textW, bodyTxt ? bodyTxt : "", 6);
+    }
+    const float lineH = bodyPx * 1.35f;
 
     int iw = 0;
     int ih = 0;
