@@ -26,6 +26,7 @@
 #include "FrameSequencePlayer.h"
 #include "GamepadSystem.h"
 #include "PeopleSystem.h"
+#include "ComputingSystem.h"  // #327: вычислительная ветка ЭВМ
 // === WarpJump === (агент J: чистая логика катсцены, без GL; include рядом
 // с Tour.h-образцом, остальной хедер не тронут).
 #include "WarpJump.h"
@@ -122,6 +123,12 @@ class AppGL {
   void drawColonies();
   bool foundColony(const std::string& id);
   bool upgradeColony(const std::string& id);
+  bool upgradeComputing();  // #327: покупка следующего поколения ЭВМ
+  // Суммарные бонусы колоний и вычислительной ветки в одном месте, чтобы
+  // начисления RP/пассивный доход/варп не расходились с текстом панели.
+  int totalResearchBonusPercent() const;
+  int totalPassiveRpPerMin() const;
+  float totalWarpRechargeBoost() const;
   // Снимает гриф с засекреченных гипотез, когда мир дорастает до стадии 23.
   void applyColonyArchiveReveal();
   void updateColonyEconomy(float dt);
@@ -581,6 +588,7 @@ class AppGL {
   // кольцом-маркером в сцене.
   std::vector<std::string> m_colonies;
   ColonyStages m_colonyStages;
+  int m_computingTier = 0;  // #327: 0 = нет ЭВМ, 1..6 по таблице ComputingSystem
   bool m_coloniesOpen = false;
   std::string m_selectedColony = "mars";
   bool m_prevCPressed = false;

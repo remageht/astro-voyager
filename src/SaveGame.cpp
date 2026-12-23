@@ -1,4 +1,5 @@
 #include "SaveGame.h"
+#include "ComputingSystem.h"
 
 #include <algorithm>
 #include <chrono>
@@ -444,6 +445,7 @@ std::string saveSerialize(const SaveGame& g) {
     out += ", \"stage\": " + std::to_string(colony.second) + "}";
   }
   out += "],\n";
+  out += ind(2) + "\"computingTier\": " + std::to_string(computingTierClamped(g.progress.computingTier)) + ",\n";
   out += ind(2) + "\"researchPoints\": " + std::to_string(g.progress.researchPoints) + ",\n";
   out += ind(2) + "\"firstHourMask\": " + std::to_string(g.progress.firstHourMask) + ",\n";
   out += ind(2) + "\"unlocked\": ";
@@ -608,6 +610,9 @@ bool saveDeserialize(const std::string& text, SaveGame& out, std::string& err) {
       }
     }
     normalizeColonies(out.progress.colonies, out.progress.colonyStages);
+    // #327: старые сейвы поля не имеют — readInt даёт 0 («ЭВМ нет»).
+    out.progress.computingTier =
+        computingTierClamped(readInt(*pr, "computingTier", 0));
     out.progress.researchPoints = static_cast<int>(std::clamp(readNum(*pr, "researchPoints", -1), -1.0, 1000000000.0));
     out.progress.firstHourMask = readInt(*pr, "firstHourMask", -1);
     readStrArray(*pr, "unlocked", out.progress.unlocked);

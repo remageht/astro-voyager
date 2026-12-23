@@ -166,6 +166,7 @@ Check 'achievements source exists' (Test-Path (Join-Path $root 'src/Achievements
 $sceneH = Read-File 'src/SceneManager.h'
 $sceneCpp = Read-GlobSources 'Scene*.cpp'
 $appCpp = Read-GlobSources 'App*.cpp'
+$compCpp = Read-File 'src/ComputingSystem.cpp'
 $planetFrag = Read-File 'shaders/planet.frag'
 $solarCpp = Read-File 'src/SolarSystem.cpp'
 Check 'editor spawn' (($sceneH -match 'spawnRockAt') -and ($sceneCpp -match 'spawnRockAt'))
@@ -875,6 +876,10 @@ Check 'elite contract prize persists' ((((Read-File 'src/MissionSystem.cpp') -ma
 Check 'classified hypothesis archive' ((((Read-File 'src/Zettelkasten.cpp') -match 'revealHiddenHypotheses') -and ((Read-File 'src/Zettelkasten.h') -match 'bool hidden')) -and (($appCpp -match 'applyColonyArchiveReveal') -and ($appCpp -match 'hiddenHypothesisCount')))
 Check 'planetary triumph achievement' ((((Read-File 'src/Achievements.cpp') -match 'planetary_triumph') -and ((Read-File 'src/Achievements.h') -match 'maxColonyStage')) -and ($appCpp -match 'st\.maxColonyStage = static_cast<size_t>\(colonyMaxStage'))
 Check 'm13 beacon route skips fuel' ((((Read-File 'src/ColonySystem.cpp') -match 'colonyGalacticVectorRoute') -and ($appCpp -match 'beaconK')) -and ((Read-File 'tests/test_colony.cpp') -match 'M13 route'))
+Check 'computing branch tiers to quantum' ((($compCpp -match 'quantum_computer') -and ($compCpp -match 'lamp_mainframe')) -and ((Read-File 'tests/test_computing.cpp') -match 'footprint must shrink'))
+Check 'computing branch gates purchase' ((($compCpp -match 'advanceComputing') -and ($compCpp -match 'NeedColonyStage')) -and ($appCpp -match 'upgradeComputing'))
+Check 'computing bonuses wired into sim' ((($appCpp -match 'totalResearchBonusPercent\(\)') -and ($appCpp -match 'totalPassiveRpPerMin\(\)')) -and ($appCpp -match 'totalWarpRechargeBoost\(\)'))
+Check 'computing tier saved' (((Read-File 'src/SaveGame.cpp') -match 'computingTier') -and ((Read-File 'tests/test_save.cpp') -match 'computingTier'))
 Check 'achievements counter not hardcoded' (($appCpp -notmatch 'Achievements: %d/[0-9]') -and ($appCpp -match 'allAchievementIds\(\)\.size'))
 
 # --- Issue #187: Active assertions in tests and CI ctest gate ---

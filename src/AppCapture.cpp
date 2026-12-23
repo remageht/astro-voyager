@@ -2230,7 +2230,7 @@ int AppGL::capturePlaythroughCheck(const std::string& outDir) {
   // 1) СКАН (путь кнопки «Занести в Кодекс»: scanObject + миссии + хук).
   app.m_spectrometerOpen = true;
   renderFrames(2);
-  const int scanBonus = std::clamp(colonyResearchBonus(app.m_colonyStages), 0, 120);
+  const int scanBonus = app.totalResearchBonusPercent();
   const bool scannedSol = app.m_codex.scanObject("sol", glfwGetTime(), scanBonus);
   if (scannedSol) {
     app.m_missions.onSpectroscopyScan("sol");

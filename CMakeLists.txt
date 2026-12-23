@@ -26,6 +26,7 @@ add_executable(astro-voyager
   src/StoryJournal.cpp  # === StoryJournal === (v3.5.0): бортовой журнал, чистый C++17
   src/Expedition.cpp  # === Expedition === (v3.5.0): сюжетная арка, чистый C++17
   src/ColonySystem.cpp
+  src/ComputingSystem.cpp  # === ComputingSystem === (#327): вычислительная ветка ЭВМ
   src/ScienceSystem.cpp  # === ScienceSystem === (v4.6.0): спектрометрия, кодекс и радиопереговоры
   src/LandingSystem.cpp  # === LandingSystem === (v4.7.0): посадка на планеты, шасси и отчёты
   src/Zettelkasten.cpp  # === Zettelkasten === (v4.8.0): Второй Мозг Егорки, граф мыслей и истинные концовки
@@ -105,6 +106,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_save.cpp")
     tests/test_save.cpp
     src/SaveGame.cpp
     src/ColonySystem.cpp
+    src/ComputingSystem.cpp
     src/PeopleSystem.cpp
   )
   target_include_directories(test_save PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -707,6 +709,24 @@ if(TARGET test_colony)
   add_test(NAME test_colony COMMAND test_colony)
 endif()
 
+# Вычислительная ветка ЭВМ (#327): таблица поколений и гейты покупки.
+if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_computing.cpp")
+  add_executable(test_computing
+    tests/test_computing.cpp
+    src/ComputingSystem.cpp
+  )
+  target_include_directories(test_computing PRIVATE "${CMAKE_SOURCE_DIR}/src")
+  if(MSVC)
+    target_compile_options(test_computing PRIVATE /W4 /permissive- /utf-8)
+  else()
+    target_compile_options(test_computing PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+endif()
+
+if(TARGET test_computing)
+  add_test(NAME test_computing COMMAND test_computing)
+endif()
+
 # Issue #ED: регрессионные тесты colony math + orbital assist (Types.h).
 if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_colony_orbit.cpp")
   add_executable(test_colony_orbit
@@ -750,6 +770,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_people.cpp")
     tests/test_people.cpp
     src/PeopleSystem.cpp
     src/ColonySystem.cpp
+    src/ComputingSystem.cpp
     src/SaveGame.cpp
   )
   target_include_directories(test_people PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -833,6 +854,7 @@ set(ASTRO_TEST_TARGETS
   test_loading
   test_firsthour
   test_colony
+  test_computing
   test_people
   test_intro_cinematic
   test_frame_sequence

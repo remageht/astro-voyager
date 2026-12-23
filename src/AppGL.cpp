@@ -2096,7 +2096,7 @@ void AppGL::drawSpectrometer() {
     // Log to Codex button
     // #316: выплата = база 100 * (100+бонус колоний%)/100 — кнопка и текст
     // успеха показывают реальную цифру, а не фиксированные +100 RP.
-    const int scanGain = 100 + std::clamp(colonyResearchBonus(m_colonyStages), 0, 120);
+    const int scanGain = 100 + totalResearchBonusPercent();
     bool scanned = m_codex.isScanned(stId);
     if (scanned) {
       ImGui::BeginDisabled();
@@ -2110,7 +2110,7 @@ void AppGL::drawSpectrometer() {
                          "✦ Log to Ship Codex (+%d RP)"), scanGain);
       if (ImGui::Button(scanBtnBuf, ImVec2(-1, 28.0f))) {
         double now = glfwGetTime();
-        if (m_codex.scanObject(stId, now, colonyResearchBonus(m_colonyStages))) {
+        if (m_codex.scanObject(stId, now, totalResearchBonusPercent())) {
           m_missions.onSpectroscopyScan(stId);  // #312: реальный скан, не открытие окна
           notifyFirstHour(astro::FirstHourStep::Scan);
           m_audio.playChime();
@@ -2197,6 +2197,52 @@ bool AppGL::upgradeColony(const std::string& id) {
   return true;
 }
 
+int AppGL::totalResearchBonusPercent() const {
+  // Колонийный бонус плюс вычислительная ветка (#327), общий кэп 120% как раньше.
+  return std::clamp(colonyResearchBonus(m_colonyStages) +
+                        computingScanBonusPercent(m_computingTier),
+                    0, 120);
+}
+
+int AppGL::totalPassiveRpPerMin() const {
+  return colonyPassiveRatePerMin(m_colonyStages) +
+         computingPassiveRpPerMin(m_computingTier);
+}
+
+float AppGL::totalWarpRechargeBoost() const {
+  return colonyWarpRechargeBoost(m_colonyStages) +
+         computingWarpRechargeBoost(m_computingTier);
+}
+
+bool AppGL::upgradeComputing() {
+  int points = m_codex.getTotalResearchPoints();
+  const int before = points;
+  if (advanceComputing(m_computingTier, m_codex.getScannedCount(),
+                       colonyMaxStage(m_colonyStages), points) !=
+      ComputingUpgradeResult::Success)
+    return false;
+  m_codex.spendResearchPoints(before - points);
+  const ComputingTier* info = computingTierInfo(m_computingTier);
+  m_crew.gainXp(CrewPost::ScienceOfficer, 25);
+  m_crew.gainXp(CrewPost::ChiefEngineer, 15);
+  Toast t;
+  t.title = uiRu("Вычислительная ветка", "Computing branch");
+  char body[256];
+  std::snprintf(body, sizeof(body),
+                uiRu("%s — +%d%% науки, +%d RP/мин, перезарядка варпа +%.0f%%",
+                     "%s — +%d%% science, +%d RP/min, warp recharge +%.0f%%"),
+                info ? uiRu(info->nameRu, info->nameEn) : "?", 
+                info ? info->scanBonusPercent : 0,
+                info ? info->passiveRpPerMin : 0,
+                info ? info->warpRechargeBoost * 100.0f : 0.0f);
+  t.desc = body;
+  t.time = static_cast<float>(glfwGetTime());
+  m_toasts.push_back(t);
+  m_audio.playChime();
+  saveProfileNow(true);
+  return true;
+}
+
 void AppGL::applyColonyArchiveReveal() {
   if (!colonyRevealsHiddenHypotheses(m_colonyStages)) return;
   const int revealed = m_zettelkasten.revealHiddenHypotheses();
@@ -2223,7 +2269,7 @@ void AppGL::updateColonyEconomy(float dt) {
   if (now - m_lastPassiveColonyTime >= 10.0) {
     const double elapsed = now - m_lastPassiveColonyTime;
     m_lastPassiveColonyTime = now;
-    const int ratePerMin = colonyPassiveRatePerMin(m_colonyStages);
+    const int ratePerMin = totalPassiveRpPerMin();
     if (ratePerMin > 0) {
       const float sciBonus = m_crew.scienceYieldMultiplier();
       const int addPoints = static_cast<int>(std::round(ratePerMin * (elapsed / 60.0) * sciBonus));
@@ -2324,9 +2370,9 @@ void AppGL::drawColonies() {
     ImGui::Text("%s: %d RP   |   %s: %d   |   %s: +%d%%   |   %s: %d   |   %s: +%d RP/%s",
                 uiRu("Баланс RP", "Balance RP"), m_codex.getTotalResearchPoints(),
                 uiRu("Открытия", "Discoveries"), m_codex.getScannedCount(),
-                uiRu("Бонус науки", "Science bonus"), colonyResearchBonus(m_colonyStages),
+                uiRu("Бонус науки", "Science bonus"), totalResearchBonusPercent(),
                 uiRu("Население Федерации", "Civilization pop"), colonyTotalPopulation(m_colonyStages),
-                uiRu("Пассивный доход", "Passive rate"), colonyPassiveRatePerMin(m_colonyStages),
+                uiRu("Пассивный доход", "Passive rate"), totalPassiveRpPerMin(),
                 uiRu("мин", "min"));
 
     // Что перки сети колоний делают симуляции прямо сейчас, а не только в тексте.
@@ -2335,7 +2381,7 @@ void AppGL::drawColonies() {
       std::snprintf(perkBuf, sizeof(perkBuf),
                     uiRu("Перки в симуляции: перезарядка варпа -%.0f%%, ёмкость щита +%.0f%%, %s, %s, %s",
                          "Perks in sim: warp recharge -%.0f%%, shield capacity +%.0f%%, %s, %s, %s"),
-                    colonyWarpRechargeBoost(m_colonyStages) * 100.0f,
+                    totalWarpRechargeBoost() * 100.0f,
                     colonyShieldBoost(m_colonyStages) * 100.0f,
                     uiRu(colonyUnlocksEliteContracts(m_colonyStages) ? "элитные контракты" : "без элиты",
                          colonyUnlocksEliteContracts(m_colonyStages) ? "elite contracts" : "no elite"),
@@ -2344,6 +2390,113 @@ void AppGL::drawColonies() {
                     uiRu(colonyUnlocksGalacticVector(m_colonyStages) ? "вектор на M13" : "вектор закрыт",
                          colonyUnlocksGalacticVector(m_colonyStages) ? "M13 vector" : "vector sealed"));
       ImGui::TextColored(ImVec4(0.62f, 0.95f, 0.72f, 1.0f), "* %s", perkBuf);
+    }
+
+    // #327: вычислительная ветка — поколения ЭВМ от лампового мейнфрейма до
+    // квантового компьютера. Гейты/бонусы берутся из ComputingSystem, бонусы
+    // уже сложены с колонийными в total*()-хелперах выше.
+    {
+      const ComputingTier* current = computingTierInfo(m_computingTier);
+      const ComputingTier* next = computingNextTier(m_computingTier);
+      const int tierNow = computingTierClamped(m_computingTier);
+      const int maxStage = colonyMaxStage(m_colonyStages);
+      ImGui::Spacing();
+      ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.07f, 0.10f, 0.16f, 0.85f));
+      ImGui::BeginChild("##computingBranch", ImVec2(0.0f, 275.0f), true);
+      ImGui::TextColored(ImVec4(0.45f, 0.95f, 1.0f, 1.0f), "⌸ %s: %s (%d/%d)",
+                         uiRu("Вычислительная ветка", "Computing branch"),
+                         current ? uiRu(current->nameRu, current->nameEn)
+                                 : uiRu("ЭВМ не установлена", "No computer installed"),
+                         tierNow, kComputingTierCount);
+      if (current) {
+        char powerBuf[64];
+        if (current->computeTflops >= 1000.0)
+          std::snprintf(powerBuf, sizeof(powerBuf), "%.0f", current->computeTflops);
+        else
+          std::snprintf(powerBuf, sizeof(powerBuf), "%.3g", current->computeTflops);
+        ImGui::TextWrapped("%s: %s | %s: %s TFLOPS-eq | %s: %.3g м² | %s: %.1f кВт",
+                           uiRu("Базис", "Basis"), uiRu(current->descRu, current->descEn),
+                           uiRu("Производительность", "Compute"), powerBuf,
+                           uiRu("Площадь", "Footprint"), current->footprintM2,
+                           uiRu("Потребление", "Power draw"), current->powerDrawKw);
+        ImGui::TextWrapped("%s: +%d%% | +%d RP/%s | +%d%% %s",
+                           uiRu("Текущие бонусы", "Current bonuses"),
+                           current->scanBonusPercent, current->passiveRpPerMin,
+                           uiRu("мин", "min"),
+                           static_cast<int>(current->warpRechargeBoost * 100.0f + 0.5f),
+                           uiRu("перезарядка варпа", "warp recharge"));
+      } else {
+        ImGui::TextWrapped("%s", uiRu("Колонии нужен собственный компьютер: сначала ламповый мейнфрейм в отдельном зале, затем поколения будут только компактнее и мощнее — вплоть до квантового процессора.",
+                                      "The colony needs its own computer: a lamp mainframe in a dedicated hall first, then each generation gets smaller and stronger — up to a quantum processor."));
+      }
+      char compBuf[128];
+      std::snprintf(compBuf, sizeof(compBuf), "%s: %d / %d",
+                    uiRu("Поколение ЭВМ", "Computer generation"), tierNow,
+                    kComputingTierCount);
+      ImGui::ProgressBar(static_cast<float>(tierNow) / kComputingTierCount,
+                         ImVec2(-1, 16), compBuf);
+
+      if (next) {
+        const bool funded = m_codex.getTotalResearchPoints() >= next->costRP;
+        const bool researched = m_codex.getScannedCount() >= next->requiredScans;
+        const bool stageGate = maxStage >= next->requiredColonyStage;
+        ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.35f, 1.0f),
+                           "▶ %s: %s | %d RP | %s %d/%d | %s %d/%d",
+                           uiRu("Следующее поколение", "Next generation"),
+                           uiRu(next->nameRu, next->nameEn), next->costRP,
+                           uiRu("Сканы", "Scans"), m_codex.getScannedCount(),
+                           next->requiredScans,
+                           uiRu("Стадия колонии", "Colony stage"), maxStage,
+                           next->requiredColonyStage);
+        ImGui::TextWrapped("%s: +%d%% %s, +%d RP/%s, +%d%% %s | %.3g м², %.1f кВт",
+                           uiRu("Эффект", "Effect"), next->scanBonusPercent,
+                           uiRu("науки", "science"), next->passiveRpPerMin,
+                           uiRu("мин", "min"),
+                           static_cast<int>(next->warpRechargeBoost * 100.0f + 0.5f),
+                           uiRu("перезарядка варпа", "warp recharge"),
+                           next->footprintM2, next->powerDrawKw);
+        ImGui::BeginDisabled(!funded || !researched || !stageGate);
+        char compBtn[192];
+        std::snprintf(compBtn, sizeof(compBtn), "%s: %s (%d RP)###upgradeComputingBtn",
+                      uiRu("✦ Установить", "✦ Install"),
+                      uiRu(next->nameRu, next->nameEn), next->costRP);
+        if (ImGui::Button(compBtn, ImVec2(-1, 28))) {
+          upgradeComputing();
+        }
+        ImGui::EndDisabled();
+        if (!stageGate || !researched || !funded) {
+          ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.25f, 1.0f), "%s",
+                             !stageGate ? uiRu("Нужна более развитая колония: поднимите максимальную стадию любого мира.",
+                                                "A more developed colony is required: raise any world's max stage.")
+                                        : !researched ? uiRu("Недостаточно открытий: исследуйте новые космические объекты.",
+                                                               "More discoveries needed: scan new astronomical objects.")
+                                                      : uiRu("Недостаточно RP: дождитесь пассивного дохода или соберите образцы.",
+                                                             "Insufficient RP: wait for passive income or collect samples."));
+        }
+      } else if (current) {
+        ImGui::TextColored(ImVec4(1.0f, 0.90f, 0.35f, 1.0f), "👑 %s",
+                           uiRu("Квантовый рубеж достигнут: ЭВМ больше не является узким местом цивилизации.",
+                                "Quantum frontier reached: computing is no longer the civilization's bottleneck."));
+      }
+
+      ImGui::Separator();
+      for (int i = 0; i < kComputingTierCount; ++i) {
+        const ComputingTier& t = computingTiers()[static_cast<size_t>(i)];
+        const int lvl = i + 1;
+        const bool built = lvl <= tierNow;
+        const bool isNext = lvl == tierNow + 1;
+        const ImVec4 stateCol = built ? ImVec4(0.35f, 1.0f, 0.55f, 1.0f)
+                                      : (isNext ? ImVec4(1.0f, 0.85f, 0.35f, 1.0f)
+                                                : ImVec4(0.55f, 0.60f, 0.65f, 1.0f));
+        ImGui::TextColored(stateCol, "%s %02d. %s — %.3g м², +%.0f%% %s, +%d RP/%s",
+                           built ? uiRu("✓", "✓") : (isNext ? "▶" : "🔒"), lvl,
+                           uiRu(t.nameRu, t.nameEn), t.footprintM2,
+                           static_cast<double>(t.scanBonusPercent),
+                           uiRu("науки", "science"), t.passiveRpPerMin,
+                           uiRu("мин", "min"));
+      }
+      ImGui::EndChild();
+      ImGui::PopStyleColor();
     }
 
     ImGui::Spacing();
@@ -4796,6 +4949,7 @@ void AppGL::saveAdventureSlotNow(bool quiet) {
   g.progress.route = m_route;
   g.progress.colonies = m_colonies;
   g.progress.colonyStages = m_colonyStages;
+  g.progress.computingTier = m_computingTier;  // #327
   g.progress.researchPoints = m_codex.getTotalResearchPoints();
   g.progress.firstHourMask = m_firstHour.mask();
   g.progress.discoveries.assign(m_discoveredConstellations.begin(), m_discoveredConstellations.end());
@@ -9712,6 +9866,7 @@ void AppGL::applySaveGame(const SaveGame& g) {
   // v3.6.0: колонии (профиль → менеджер сцены для маркеров).
   m_colonies = g.progress.colonies;
   m_colonyStages = g.progress.colonyStages;
+  m_computingTier = computingTierClamped(g.progress.computingTier);  // #327
   m_crew = g.progress.crew;
   normalizeColonies(m_colonies, m_colonyStages);
   m_sceneManager->setColonies(m_colonies);
@@ -9830,6 +9985,7 @@ void AppGL::saveProfileNow(bool quiet) {
   g.progress.route = m_route;
   g.progress.colonies = m_colonies;
   g.progress.colonyStages = m_colonyStages;
+  g.progress.computingTier = m_computingTier;  // #327
   g.progress.crew = m_crew;
   g.progress.researchPoints = m_codex.getTotalResearchPoints();
   g.progress.firstHourMask = m_firstHour.mask();
@@ -10864,7 +11020,7 @@ void AppGL::setShipStyleNow(int style) {
 }
 
 float AppGL::warpRechargeScale() const {
-  return (1.0f / (1.0f + colonyWarpRechargeBoost(m_colonyStages))) * m_crew.warpCooldownMultiplier();
+  return (1.0f / (1.0f + totalWarpRechargeBoost())) * m_crew.warpCooldownMultiplier();
 }
 
 float AppGL::jumpFuelCostK(const std::string& targetId) const {
@@ -10943,7 +11099,7 @@ void AppGL::startWarpJump(const std::string& id) {
   // ролл от локального генератора; логика полосы живёт в WarpJump.
   static std::mt19937 s_astRng(std::random_device{}());
   static std::uniform_real_distribution<float> s_astRoll01(0.0f, 1.0f);
-  m_jump.start(id, s_astRoll01(s_astRng), colonyWarpRechargeBoost(m_colonyStages));
+  m_jump.start(id, s_astRoll01(s_astRng), totalWarpRechargeBoost());
   m_jumpPrevPhase = JumpPhase::Idle;
   m_jumpCine = true;
 }
@@ -12654,7 +12810,7 @@ void AppGL::drawSurfaceReportModal() {
       if (ImGui::Button(uiRu("✦ Собрать экспресс-образцы реголита (+150 RP)", "✦ Collect Surface Samples (+150 RP)"),
                         ImVec2(-1, 32.0f))) {
         m_currentSurfaceReport.samplesCollected = true;
-        m_codex.scanObject(m_currentSurfaceReport.bodyId, glfwGetTime(), colonyResearchBonus(m_colonyStages));
+        m_codex.scanObject(m_currentSurfaceReport.bodyId, glfwGetTime(), totalResearchBonusPercent());
         m_missions.onSurfaceSample(m_currentSurfaceReport.bodyId, 30.0f);
 
         RadioMessage comm;

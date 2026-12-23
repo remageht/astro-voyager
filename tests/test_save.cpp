@@ -564,6 +564,7 @@ int main() {
     g.mode = astro::SaveMode::Sandbox;
     g.progress.colonies = {"mars", "moon", "europa"};
     g.progress.colonyStages = {{"mars", 14}, {"moon", 3}, {"europa", 22}};
+    g.progress.computingTier = 4;  // #327: вычислительная ветка
     g.progress.researchPoints = 1234;
 
     const std::string text = astro::saveSerialize(g);
@@ -590,6 +591,11 @@ int main() {
                 << out.progress.colonies.size() << '\n';
       return 1;
     }
+    if (out.progress.computingTier != 4) {  // #327 round-trip
+      std::cerr << "Test 18 failed: computingTier lost, got "
+                << out.progress.computingTier << '\n';
+      return 1;
+    }
 
     // Legacy profiles carry only the id list: every old colony must come back
     // as stage 1, and unknown ids must be dropped rather than trusted.
@@ -609,6 +615,11 @@ int main() {
     if (legacyOut.progress.researchPoints != -1) {
       std::cerr << "Test 18 failed: absent RP must stay a sentinel, got "
                 << legacyOut.progress.researchPoints << '\n';
+      return 1;
+    }
+    if (legacyOut.progress.computingTier != 0) {  // absent field = no computer
+      std::cerr << "Test 18 failed: legacy computingTier must be 0, got "
+                << legacyOut.progress.computingTier << '\n';
       return 1;
     }
 

@@ -78,6 +78,7 @@ struct SaveProgress {
   // === v3.6.0: колонии ===
   std::vector<std::string> colonies;
   ColonyStages colonyStages;
+  int computingTier = 0;  // #327: вычислительная ветка ЭВМ (0 = нет ЭВМ, 6 = квантовый компьютер)
   int researchPoints = -1;  // Older profiles reconstruct the balance from scanned entries.
   // Онбординг «Первый час» (FirstHourTracker): битовая маска шагов.
   // -1 = поля в сейве не было (старый профиль): AppGL восстанавливает
