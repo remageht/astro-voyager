@@ -13,6 +13,8 @@
 - RU: **Навигация по сюжетным слайдам** (#330): точки прогресса и счётчик слайдов в прологе и главах, ←/Backspace (мышь X1) возвращает на предыдущий слайд с перезапуском тайпврайтера, а клик по полосе подсказки теперь реально переключает автопрокрутку вместо листания слайда.
 - EN: **Story slides text auto-fit** (#331): long prologue/chapter slides are no longer silently ellipsized at the 6-line cap (the longest slide is 536 RU / 548 EN chars, ~9 lines at 720p) — the body font now shrinks (floor 15px) until the full text fits the panel.
 - RU: **Автоподбор шрифта текстов слайдов** (#331): длинные слайды пролога и глав больше не обрезаются молча эллипсисом на лимите 6 строк (самый длинный текст — 536 знаков RU / 548 EN, ~9 строк на 720p) — шрифт тела теперь уменьшается (пол 15px), пока весь текст не влезет в панель.
+- EN: **Story journal readability** (#332): the chronicle header gains a progress bar (uncovered fraction with %), names the next locked entry up front, and highlights the first encrypted card with its requirement in bright text; a completed chronicle shows a finish line.
+- RU: **Читаемость бортового журнала** (#332): в шапке хроники появились прогресс-бар (доля открытых записей с %), название следующей закрытой записи впереди списка, а первая зашифрованная карточка подсвечена с ярким текстом требования; завершённая хроника показывает финальную строку.
 - EN/RU: **Knowledge Base & Docs Overhaul** — updated official GitHub Wiki (9 pages including *Pilot Guide & Controls*, *Colonies, Crew & Space Events*, *Workshop & 3D Pipeline*, *Kerr Optics* and *8 Multiverse Endings*) and synchronized `README.md` / `ROADMAP.md`.
 
 ## 5.1.17 (2026-12-03)

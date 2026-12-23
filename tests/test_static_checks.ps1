@@ -884,6 +884,7 @@ Check 'quantum frontier achievement' ((($appCpp -match 'st\.computingTier') -and
 Check 'slides back navigation' (($appCpp -match 'ImGuiKey_LeftArrow') -and ($appCpp -match 'm_slideAnimIdx = -1'))
 Check 'slides progress dots player only' ((($appCpp -match 'hint-strip clicks toggle autoplay') -and ($appCpp -match 'dl->AddCircleFilled')) -and ($appCpp -match 'm_slidesIdx \+ 1, total'))
 Check 'slides text auto-fit no ellipsis' (($appCpp -match 'never ellipsize a long slide') -and ($appCpp -match 'bodyPx > 15\.0f \* ui'))
+Check 'story journal progress and next entry' (($appCpp -match 'Chronicle uncovered') -and ($appCpp -match 'Next chronicle entry') -and ($appCpp -match 'nextLocked'))
 Check 'achievements counter not hardcoded' (($appCpp -notmatch 'Achievements: %d/[0-9]') -and ($appCpp -match 'allAchievementIds\(\)\.size'))
 
 # --- Issue #187: Active assertions in tests and CI ctest gate ---

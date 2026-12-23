@@ -4128,10 +4128,38 @@ void AppGL::drawStoryPanel() {
                        unlockedCount, totalCount);
     ImGui::TextColored(ImVec4(0.62f, 0.70f, 0.77f, 1.0f), "%s",
                        uiRu("Esc или J — закрыть", "Esc or J to close"));
+    // #332: chronicle progress bar + next locked entry named up front, so the
+    // player sees what to do next without scrolling the whole journal.
+    {
+      char chronBuf[128];
+      const float frac = totalCount > 0
+                             ? static_cast<float>(unlockedCount) /
+                                   static_cast<float>(totalCount)
+                             : 0.0f;
+      std::snprintf(chronBuf, sizeof(chronBuf), "%s: %d / %d (%.0f%%)",
+                    uiRu("Хроника открыта", "Chronicle uncovered"), unlockedCount,
+                    totalCount, frac * 100.0f);
+      ImGui::ProgressBar(frac, ImVec2(-1, 14), chronBuf);
+      const StoryEntry* nextLocked = nullptr;
+      for (const auto& e : m_story.entries()) {
+        if (!e.unlocked) { nextLocked = &e; break; }
+      }
+      if (nextLocked) {
+        ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.35f, 1.0f), "▶ %s: %s",
+                           uiRu("Следующая запись", "Next entry"),
+                           uiRu(nextLocked->titleRu.c_str(),
+                                nextLocked->titleEn.c_str()));
+      } else if (totalCount > 0) {
+        ImGui::TextColored(ImVec4(0.45f, 1.0f, 0.62f, 1.0f), "✓ %s",
+                           uiRu("Хроника экспедиции завершена",
+                                "Expedition chronicle complete"));
+      }
+    }
     ImGui::Separator();
     ImGui::Spacing();
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
+    bool nextLockedMarked = false;  // #332: first locked card gets highlighted
 
     for (const auto& e : m_story.entries()) {
       ImVec2 p0 = ImGui::GetCursorScreenPos();
@@ -4156,6 +4184,13 @@ void AppGL::drawStoryPanel() {
                     IM_COL32(50, 70, 95, 75), 1.0f);
       } else {
         // Locked encrypted slot: teaser with mission objective hint
+        const bool isNextLocked = !nextLockedMarked;  // #332
+        if (isNextLocked) {
+          nextLockedMarked = true;
+          ImGui::TextColored(ImVec4(1.0f, 0.82f, 0.35f, 1.0f), "▶ %s",
+                             uiRu("Следующая запись хроники",
+                                  "Next chronicle entry"));
+        }
         std::string encTitle = std::string("[") + uiRu("ЗАШИФРОВАНО: ", "ENCRYPTED: ") +
                                uiRu(e.titleRu.c_str(), e.titleEn.c_str()) + "]";
         ImGui::TextColored(ImVec4(0.48f, 0.53f, 0.62f, 1.0f), "%s", encTitle.c_str());
@@ -4214,7 +4249,9 @@ void AppGL::drawStoryPanel() {
           hintEn = "Requirement: further deep space exploration";
         }
 
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.38f, 0.45f, 0.55f, 0.85f));
+        ImGui::PushStyleColor(ImGuiCol_Text,
+                              isNextLocked ? ImVec4(0.78f, 0.85f, 0.95f, 1.0f)
+                                           : ImVec4(0.38f, 0.45f, 0.55f, 0.85f));
         ImGui::TextWrapped("> %s", uiRu(hintRu.c_str(), hintEn.c_str()));
         ImGui::PopStyleColor();
         ImGui::Unindent(14.0f);
