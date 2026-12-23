@@ -252,6 +252,47 @@ void AppGL::updateDynamicHudAlphas(float dt) {
   }
 }
 
+// #333: ambient fade for the CLASSIC HUD chrome (ship HUD, expedition
+// banner, Navigator window and its status/transport bars). The compromise
+// the owner asked for: in cruise the interface is gone; it comes back the
+// moment the mouse moves, reaches a screen edge, or a contextual reason
+// (modal open, warp, low vitals, dock hint, active contract) needs it.
+// The Zero-UI contextual HUD keeps its own per-element alphas above.
+// Harness captures always get alpha 1.0 so screenshot refs stay byte-stable.
+float AppGL::updateHudChromeAlpha() {
+  ImGuiIO& io = ImGui::GetIO();
+  const double now = ImGui::GetTime();
+  const float dt = std::clamp(io.DeltaTime, 0.0f, 0.05f);
+  if (m_lastMousePosX < 0.0f || io.MousePos.x != m_lastMousePosX ||
+      io.MousePos.y != m_lastMousePosY) {
+    m_lastMousePosX = io.MousePos.x;
+    m_lastMousePosY = io.MousePos.y;
+    m_lastMouseMoveT = now;
+  }
+  if (!m_autoHideHudChrome || s_harnessPinFps) {
+    m_hudChromeAlpha = 1.0f;
+    return 1.0f;
+  }
+  const ImVec2 disp = io.DisplaySize;
+  const bool nearEdge = io.MousePos.x < 28.0f || io.MousePos.y < 28.0f ||
+                        io.MousePos.x > disp.x - 28.0f ||
+                        io.MousePos.y > disp.y - 28.0f;
+  const bool recentMouse = (now - m_lastMouseMoveT) < 3.0;
+  const bool lowVitals = (m_ship.shield < 99.5f || m_ship.hull < 99.5f ||
+                          m_ship.fuel < 25.0f);
+  const bool forceVisible = m_inMenu || isAnyModalOpen() || m_captureKeyFor >= 0 ||
+                            m_warpOn || m_jumpCine || lowVitals ||
+                            !m_dockHintId.empty() ||
+                            !m_missions.getActiveContracts().empty() ||
+                            recentMouse || nearEdge;
+  const float target = forceVisible ? 1.0f : 0.0f;
+  if (m_hudChromeAlpha < target)
+    m_hudChromeAlpha = std::min(target, m_hudChromeAlpha + dt * 4.0f);
+  else if (m_hudChromeAlpha > target)
+    m_hudChromeAlpha = std::max(target, m_hudChromeAlpha - dt * 1.8f);
+  return m_hudChromeAlpha;
+}
+
 void AppGL::drawContextualFlightHud() {
   if (m_inMenu || m_slidesOpen || m_hideUI || m_epilogueActive) return;
   const ImVec2 disp = ImGui::GetIO().DisplaySize;

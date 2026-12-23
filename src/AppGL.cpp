@@ -7946,6 +7946,13 @@ if (s_harnessPinFps) ImGui::GetIO().Framerate = 60.0f;
   }
 
   // === Zero-UI Contextual Flight HUD vs Classic HUD ===
+  // #333: classic chrome fades out in cruise (see updateHudChromeAlpha);
+  // modals/panels drawn below force alpha 1.0 while open, and mission/
+  // space-event HUDs are popped back to full alpha right after this block.
+  const float hudChromeAlpha =
+      (!m_inMenu && !m_zeroUiMode) ? updateHudChromeAlpha() : 1.0f;
+  const bool hudChromeFaded = hudChromeAlpha < 0.999f;
+  if (hudChromeFaded) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, hudChromeAlpha);
   if (!m_inMenu && !m_zeroUiMode) drawShipHud();
   // === StoryJournal === (v3.5.0): панель журнала поверх сцены (в меню скрыта).
   if (m_storyOpen && !m_inMenu) drawStoryPanel();
@@ -7959,6 +7966,7 @@ if (s_harnessPinFps) ImGui::GetIO().Framerate = 60.0f;
     if (!m_zeroUiMode) {
       drawExpeditionHud();
     }
+    if (hudChromeFaded) ImGui::PopStyleVar();  // #333: mission/event HUD stays solid
     // #135 mission HUD visible in Zero-UI too: активный контракт не должен
     // исчезать в минималистичном HUD — иначе квест невозможно выполнить.
     drawMissionHud();
@@ -7994,6 +8002,7 @@ if (s_harnessPinFps) ImGui::GetIO().Framerate = 60.0f;
     return;
   }
 
+  if (hudChromeFaded) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, hudChromeAlpha);  // #333
   ImGui::SetNextWindowPos(ImVec2(15.0f, 15.0f), ImGuiCond_FirstUseEver);
   ImGui::SetNextWindowSize(ImVec2(340.0f, 500.0f), ImGuiCond_FirstUseEver);
 
@@ -8697,6 +8706,7 @@ if (s_harnessPinFps) ImGui::GetIO().Framerate = 60.0f;
   // === WarpDrive === (отдельное окно; при выключенном варпе пусто,
   // Navigator выше не менялся — gui.png чистый).
   drawWarpPanel();
+  if (hudChromeFaded) ImGui::PopStyleVar();  // #333
 }
 
 void AppGL::teleportToStation(const std::string& id, bool stopJumpCine,

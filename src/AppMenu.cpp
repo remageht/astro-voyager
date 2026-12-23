@@ -2390,6 +2390,8 @@ void AppGL::drawMenu() {
                                "High contrast reticle (thicker crosshair)"), &m_highContrastReticle);
           ImGui::Checkbox(uiRu("Zero-UI: Контекстный HUD полета (скрывать интерфейс в круизе)",
                                "Zero-UI: Contextual Flight HUD (auto-hide in cruise)"), &m_zeroUiMode);
+          ImGui::Checkbox(uiRu("Авто-скрытие панелей классического HUD в полёте (появление при движении мыши, краю экрана или контексте)",
+                               "Auto-hide classic HUD panels in flight (appear on mouse move, screen edge or context)"), &m_autoHideHudChrome);
 
           ImGui::EndTabItem();
         }

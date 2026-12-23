@@ -690,6 +690,11 @@ class AppGL {
   float m_lastCamSpeed = 0.0f;
   float m_lastShieldVal = 100.0f;
   float m_throttleDecayTimer = 0.0f;
+  float m_hudChromeAlpha = 1.0f;    // #333: classic HUD chrome ambient fade (1 = solid)
+  bool m_autoHideHudChrome = true;  // #333: settings toggle (session-only, like m_zeroUiMode)
+  float m_lastMousePosX = -1.0f, m_lastMousePosY = -1.0f;
+  double m_lastMouseMoveT = -100.0;
+  float updateHudChromeAlpha();
   void updateDynamicHudAlphas(float dt);
   void drawContextualFlightHud();
   void drawUnifiedShipTerminal();
