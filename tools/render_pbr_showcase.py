@@ -9,7 +9,7 @@ Usage (Blender 5.2, headless):
   blender -b -P tools/render_pbr_showcase.py -- --obj res/models/dart.obj \
       --tex res/models/dart --out docs/screens/dart_showcase.png
   ... [--quick] [--samples 64] [--res 1280x720] [--yaw 24] [--pitch 12]
-      [--roll 10] [--flip-v auto|1|0] [--no-orient]
+      [--roll 10] [--zoom 1.4] [--flip-v auto|1|0] [--no-orient]
 
 Notes:
   * The engine's baked PNG atlases are stored top-down (same rows as the old
@@ -149,6 +149,8 @@ def main():
     roll = math.radians(float(arg_value("--roll", "12")))
     flip_v_arg = arg_value("--flip-v", "auto")
     do_orient = not arg_flag("--no-orient")
+    # >1 приближает камеру (крупный план с обрезкой краёв), <1 отдаляет.
+    zoom = max(0.05, float(arg_value("--zoom", "1.0")))
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
@@ -242,7 +244,7 @@ def main():
         y = p.dot(up)
         z = p.dot(cam_dir)  # positive toward the camera
         dist = max(dist, z + abs(x) / tan_h, z + abs(y) / tan_v)
-    dist *= margin
+    dist *= margin / zoom
     target = Vector((0.0, 0.0, 0.0))
     cam.location = cam_dir * dist
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
