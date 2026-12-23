@@ -16,6 +16,7 @@ struct AchievementState {
   size_t colonyCount = 0;            // v3.7.0: m_colonies.size()
   bool asteroidDodged = false;       // v3.7.0: lifetime successful debris dodge
   size_t maxColonyStage = 0;         // v5.0.x: colonyMaxStage() по всем мирам
+  size_t computingTier = 0;          // #328: уровень вычислительной ветки (6 = квантовый)
 };
 
 std::vector<std::string> achievementsCheck(const AchievementState& s);

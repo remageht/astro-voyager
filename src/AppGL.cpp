@@ -2239,6 +2239,7 @@ bool AppGL::upgradeComputing() {
   t.time = static_cast<float>(glfwGetTime());
   m_toasts.push_back(t);
   m_audio.playChime();
+  checkAchievements();  // #328: квантовый уровень сразу даёт «Квантовый рубеж»
   saveProfileNow(true);
   return true;
 }
@@ -10100,6 +10101,7 @@ void AppGL::checkAchievements() {
   // v3.7.0: колонии + уклонения от обломков.
   st.colonyCount = m_colonies.size();
   st.maxColonyStage = static_cast<size_t>(colonyMaxStage(m_colonyStages));
+  st.computingTier = static_cast<size_t>(computingTierClamped(m_computingTier));  // #328
   st.asteroidDodged = (m_asteroidDodges > 0);
 
   // === StoryJournal === (v3.5.0): журнал обновляется из того же снапшота

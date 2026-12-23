@@ -71,6 +71,13 @@ std::vector<std::string> achievementsCheck(const AchievementState& s) {
     result.push_back("planetary_triumph");
   }
 
+  // 12. quantum_frontier (#328): квантовый компьютер «Кубит» — максимум
+  // вычислительной ветки. Порог литералом 6 = kComputingTierCount, как и
+  // planetary_triumph выше (модуль без зависимостей от ComputingSystem).
+  if (s.computingTier >= 6) {
+    result.push_back("quantum_frontier");
+  }
+
   return result;
 }
 
@@ -86,6 +93,7 @@ const char* achievementTitle(const std::string& id) {
   if (id == "architect") return "Архитектор сети";
   if (id == "debris_dancer") return "Танцор обломков";
   if (id == "planetary_triumph") return "Планетарный Триумф";
+  if (id == "quantum_frontier") return "Квантовый рубеж";
   return "";
 }
 
@@ -101,6 +109,7 @@ const char* achievementDescription(const std::string& id) {
   if (id == "architect") return "Основать колонии на обеих планетах";
   if (id == "debris_dancer") return "Пройти маневром полосу обломков";
   if (id == "planetary_triumph") return "Довести колонию до 24 стадии: планетарная цивилизация и вектор на M13";
+  if (id == "quantum_frontier") return "Запустить квантовый компьютер «Кубит»: вычислительная ветка до максимума";
   return "";
 }
 
@@ -116,7 +125,8 @@ const std::vector<std::string>& allAchievementIds() {
     "colonist",
     "architect",
     "debris_dancer",
-    "planetary_triumph"
+    "planetary_triumph",
+    "quantum_frontier"  // #328
   };
   return kIds;
 }

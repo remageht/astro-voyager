@@ -91,8 +91,8 @@ int main() {
   // Test 8: metadata check for all achievements
   {
     const auto& ids = astro::allAchievementIds();
-    if (ids.size() != 11) {
-      std::cerr << "Test 8 failed: expected 11 achievement IDs\n";
+    if (ids.size() != 12) {
+      std::cerr << "Test 8 failed: expected 12 achievement IDs\n";
       return 1;
     }
     for (const auto& id : ids) {
@@ -171,6 +171,29 @@ int main() {
     if (std::string(astro::achievementTitle("planetary_triumph")).empty() ||
         std::string(astro::achievementDescription("planetary_triumph")).empty()) {
       std::cerr << "Test 13 failed: Planetary Triumph metadata missing\n";
+      return 1;
+    }
+  }
+
+  // Test 14 (#328): computingTier 6 (квантовый) -> quantum_frontier, раньше - ничего
+  {
+    astro::AchievementState s;
+    s.computingTier = 5;
+    auto res = astro::achievementsCheck(s);
+    if (!res.empty()) {
+      std::cerr << "Test 14 failed: tier 5 must not earn Quantum Frontier\n";
+      return 1;
+    }
+    s.computingTier = 6;
+    res = astro::achievementsCheck(s);
+    std::vector<std::string> expected = {"quantum_frontier"};
+    if (res != expected) {
+      std::cerr << "Test 14 failed: expected quantum_frontier\n";
+      return 1;
+    }
+    if (std::string(astro::achievementTitle("quantum_frontier")).empty() ||
+        std::string(astro::achievementDescription("quantum_frontier")).empty()) {
+      std::cerr << "Test 14 failed: Quantum Frontier metadata missing\n";
       return 1;
     }
   }

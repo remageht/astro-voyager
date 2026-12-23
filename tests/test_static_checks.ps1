@@ -880,6 +880,7 @@ Check 'computing branch tiers to quantum' ((($compCpp -match 'quantum_computer')
 Check 'computing branch gates purchase' ((($compCpp -match 'advanceComputing') -and ($compCpp -match 'NeedColonyStage')) -and ($appCpp -match 'upgradeComputing'))
 Check 'computing bonuses wired into sim' ((($appCpp -match 'totalResearchBonusPercent\(\)') -and ($appCpp -match 'totalPassiveRpPerMin\(\)')) -and ($appCpp -match 'totalWarpRechargeBoost\(\)'))
 Check 'computing tier saved' (((Read-File 'src/SaveGame.cpp') -match 'computingTier') -and ((Read-File 'tests/test_save.cpp') -match 'computingTier'))
+Check 'quantum frontier achievement' ((($appCpp -match 'st\.computingTier') -and ((Read-File 'src/Achievements.cpp') -match 'quantum_frontier')) -and ((Read-File 'tests/test_achievements.cpp') -match 'quantum_frontier'))
 Check 'achievements counter not hardcoded' (($appCpp -notmatch 'Achievements: %d/[0-9]') -and ($appCpp -match 'allAchievementIds\(\)\.size'))
 
 # --- Issue #187: Active assertions in tests and CI ctest gate ---
