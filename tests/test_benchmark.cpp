@@ -143,6 +143,33 @@ int main() {
     std::cout << "PASS: Test 5 frame-budget verdicts\n";
   }
 
+  // Test 6 (#334): per-station p95 separates the tail owner (sgra) from sol.
+  {
+    BenchmarkCollector cc;
+    for (int i = 0; i < 90; ++i) cc.recordFrame(0.016f, "sol");   // 16 ms
+    for (int i = 0; i < 10; ++i) cc.recordFrame(0.050f, "sol");   // 50 ms tail
+    for (int i = 0; i < 100; ++i) cc.recordFrame(0.008f, "m13");  // 8 ms steady
+    BenchmarkResult r = cc.computeResults();
+    auto itp = r.perStationP95Ms.find("sol");
+    if (itp == r.perStationP95Ms.end() || !near(itp->second, 50.0f, 0.5f)) {
+      std::cerr << "PASS_FAIL: Test 6 sol p95 should be 50ms\n"; return 1;
+    }
+    auto itm = r.perStationP95Ms.find("m13");
+    if (itm == r.perStationP95Ms.end() || !near(itm->second, 8.0f, 0.5f)) {
+      std::cerr << "PASS_FAIL: Test 6 m13 p95 should be 8ms\n"; return 1;
+    }
+    r.warmupSkippedFrames = 42;
+    std::string json = cc.serializeJson(r);
+    if (json.find("\"perStationP95Ms\"") == std::string::npos ||
+        json.find("\"warmupSkippedFrames\": 42") == std::string::npos) {
+      std::cerr << "PASS_FAIL: Test 6 json per-station p95/warmup\n"; return 1;
+    }
+    if (cc.formatAsciiReport(r).find("(p95") == std::string::npos) {
+      std::cerr << "PASS_FAIL: Test 6 ascii per-station p95\n"; return 1;
+    }
+    std::cout << "PASS: Test 6 per-station p95 + warmup counter (#334)\n";
+  }
+
   std::cout << "ALL BENCHMARK TESTS PASSED\n";
   return 0;
 }

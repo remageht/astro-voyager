@@ -33,6 +33,10 @@ struct BenchmarkResult {
   int totalDrawCalls = 0;
   int culledDrawCalls = 0;
   std::unordered_map<std::string, float> perStationAvgFps;
+  // #334: per-station p95 frame time — the global p95 hides which station
+  // owns the tail (sgra raymarch vs switch hitches).
+  std::unordered_map<std::string, float> perStationP95Ms;
+  int warmupSkippedFrames = 0;  // #334: frames dropped during post-teleport warmup
 };
 
 class BenchmarkCollector {

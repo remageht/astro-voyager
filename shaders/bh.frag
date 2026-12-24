@@ -525,11 +525,19 @@ void main() {
     float q = max(r - rPlus, 1e-4 * rPlus);
     float hUse;
     if (isKerr) {
-      hUse = clamp(kStep * q * sqrt(r), hMin, hMax);
+      // #334: farFactor must multiply the CAP, not the already-capped step:
+      // the old min(hUse * farFactor, hMax) never took effect because the
+      // h law exceeds hMax well before the 4.5 Rs factor zone starts.
+      float farFactor = 1.0;
       if (r > 4.5 * u_Rs && dot(x, v) > 0.0) {
-        float farFactor = 1.0 + 0.38 * smoothstep(4.5 * u_Rs, 9.0 * u_Rs, r);
-        hUse = min(hUse * farFactor, hMax);
+        farFactor = 1.0 + 0.38 * smoothstep(4.5 * u_Rs, 9.0 * u_Rs, r);
+      } else if (r > 6.0 * u_Rs) {
+        // #334: inbound leg in the weak field (r > 6 Rs) — deflection
+        // gradients are smooth there, so steps may grow too; the strong
+        // lensing region (r <= 6 Rs) keeps the plain step law.
+        farFactor = 1.0 + 0.55 * smoothstep(6.0 * u_Rs, 10.0 * u_Rs, r);
       }
+      hUse = clamp(kStep * q * sqrt(r), hMin, hMax * farFactor);
       cartKerrRk4(hUse, x, v, dt, u_Rs, kerrSpin, rPlus);
       dt = kerrNullDt(x, v, u_Rs, rPlus);
     } else if (u_Rkf45K > 0.5) {
@@ -544,10 +552,18 @@ void main() {
       // (r > 4.5 Rs) when moving outward (dot(x, v) > 0), smoothly accelerate step
       // size up to 1.38x. Saves 25-35% raymarch steps on escaping paths while strictly
       // preserving close-range photon orbit and ISCO physics.
+      // #334: the factor must scale the CAP (hMax * farFactor): the h law
+      // already exceeds hMax at r >~5.5 Rs, so min(h * factor, hMax) was a
+      // no-op everywhere the factor zone applies.
+      float farFactor = 1.0;
       if (r > 4.5 * u_Rs && dot(x, v) > 0.0) {
-        float farFactor = 1.0 + 0.38 * smoothstep(4.5 * u_Rs, 9.0 * u_Rs, r);
-        hUse = min(hUse * farFactor, hMax);
+        farFactor = 1.0 + 0.38 * smoothstep(4.5 * u_Rs, 9.0 * u_Rs, r);
+      } else if (r > 6.0 * u_Rs) {
+        // #334: inbound leg in the weak field (r > 6 Rs) — same rationale
+        // as the Kerr branch above; strong lensing region untouched.
+        farFactor = 1.0 + 0.55 * smoothstep(6.0 * u_Rs, 10.0 * u_Rs, r);
       }
+      hUse = clamp(kStep * q * sqrt(r), hMin, hMax * farFactor);
       cartRk4(hUse, x, v, dt, u_Rs);
     }
     float hAdapt = hUse;

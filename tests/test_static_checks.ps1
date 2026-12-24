@@ -886,6 +886,7 @@ Check 'slides progress dots player only' ((($appCpp -match 'hint-strip clicks to
 Check 'slides text auto-fit no ellipsis' (($appCpp -match 'never ellipsize a long slide') -and ($appCpp -match 'bodyPx > 15\.0f \* ui'))
 Check 'story journal progress and next entry' (($appCpp -match 'Chronicle uncovered') -and ($appCpp -match 'Next chronicle entry') -and ($appCpp -match 'nextLocked'))
 Check 'hud chrome ambient fade' ((($appCpp -match 'updateHudChromeAlpha') -and ($appCpp -match 'm_autoHideHudChrome')) -and ((Read-File 'src/AppMenu.cpp') -match 'm_autoHideHudChrome'))
+Check 'benchmark warmup and per-station p95' ((($appCpp -match 'kBenchWarmupSec') -and ((Read-File 'src/BenchmarkSystem.cpp') -match 'perStationP95Ms')) -and ($bh -match 'hMax \* farFactor'))
 Check 'achievements counter not hardcoded' (($appCpp -notmatch 'Achievements: %d/[0-9]') -and ($appCpp -match 'allAchievementIds\(\)\.size'))
 
 # --- Issue #187: Active assertions in tests and CI ctest gate ---

@@ -113,17 +113,22 @@ BenchmarkResult BenchmarkCollector::computeResults() const {
                                (static_cast<double>(v) - avgMs);
   res.frameTimeStdDevMs = static_cast<float>(std::sqrt(varSum / static_cast<double>(ms.size())));
 
-  // per-station avg FPS
+  // per-station avg FPS + p95 frame time (#334)
   std::unordered_map<std::string, double> stSum;
   std::unordered_map<std::string, int> stCount;
+  std::unordered_map<std::string, std::vector<float>> stMs;
   for (const auto& s : m_samples) {
     stSum[s.stationId] += static_cast<double>(s.frameTimeMs);
     stCount[s.stationId] += 1;
+    stMs[s.stationId].push_back(s.frameTimeMs);
   }
   for (const auto& kv : stCount) {
     double avg = stSum[kv.first] / static_cast<double>(kv.second);
     res.perStationAvgFps[kv.first] =
         (avg > 0.0) ? static_cast<float>(1000.0 / avg) : 0.0f;
+    auto& v = stMs[kv.first];
+    std::sort(v.begin(), v.end());
+    res.perStationP95Ms[kv.first] = percentileMs(v, 95.0f);
   }
   return res;
 }
@@ -158,7 +163,17 @@ std::string BenchmarkCollector::serializeJson(const BenchmarkResult& r) const {
     os << "\"" << k << "\": " << r.perStationAvgFps.at(k);
     first = false;
   }
-  os << "}\n";
+  os << "},\n";
+  os << "  \"perStationP95Ms\": {";
+  first = true;
+  for (const auto& k : keys) {
+    if (!first) os << ", ";
+    auto it = r.perStationP95Ms.find(k);
+    os << "\"" << k << "\": " << (it != r.perStationP95Ms.end() ? it->second : 0.0f);
+    first = false;
+  }
+  os << "},\n";
+  os << "  \"warmupSkippedFrames\": " << r.warmupSkippedFrames << "\n";
   os << "}\n";
   return os.str();
 }
@@ -179,13 +194,19 @@ std::string BenchmarkCollector::formatAsciiReport(const BenchmarkResult& r) cons
   os << "Budget 30fps (p95<=33.3ms): " << (r.budget30Pass ? "PASS" : "FAIL") << "\n";
   os << "Draw calls: " << r.totalDrawCalls << " (Culled: " << r.culledDrawCalls << ")\n";
   os << "Frame time stddev: " << r.frameTimeStdDevMs << " ms\n";
+  if (r.warmupSkippedFrames > 0) {
+    os << "Warmup frames skipped: " << r.warmupSkippedFrames << "\n";
+  }
   if (!r.perStationAvgFps.empty()) {
     os << "Per-station Avg FPS:\n";
     std::vector<std::string> keys;
     for (const auto& kv : r.perStationAvgFps) keys.push_back(kv.first);
     std::sort(keys.begin(), keys.end());
     for (const auto& k : keys) {
-      os << "  " << k << ": " << r.perStationAvgFps.at(k) << "\n";
+      os << "  " << k << ": " << r.perStationAvgFps.at(k);
+      auto it = r.perStationP95Ms.find(k);
+      if (it != r.perStationP95Ms.end()) os << " (p95 " << it->second << " ms)";
+      os << "\n";
     }
   }
   os << "======================================\n";

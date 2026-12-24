@@ -1698,6 +1698,7 @@ void AppGL::enableBenchmarkMode(float durationSec, const std::string& outPath,
   m_benchmarkRouteIndex = 0;
   m_benchmarkStationTimer = 0.0f;
   m_benchmarkTotalFrames = 0;
+  m_benchmarkWarmupSkipped = 0;  // #334
   m_benchmarkExitCode = 0;
   m_benchmarkDone = false;
   m_benchmarkCollector.clear();
@@ -1729,7 +1730,15 @@ void AppGL::updateBenchmark(float deltaTime, const std::string& currentStationId
   m_benchmarkElapsed += deltaTime;
   m_benchmarkStationTimer += deltaTime;
   m_benchmarkTotalFrames += 1;
-  m_benchmarkCollector.recordFrame(deltaTime, currentStationId);
+  // #334: warmup — the first 0.5s after each teleport is shader-compile and
+  // texture-upload time of the new station, not steady-state render cost.
+  // Those frames were poisoning p95 (min FPS 10 = compile hitches).
+  constexpr float kBenchWarmupSec = 0.5f;
+  if (m_benchmarkStationTimer >= kBenchWarmupSec) {
+    m_benchmarkCollector.recordFrame(deltaTime, currentStationId);
+  } else {
+    m_benchmarkWarmupSkipped += 1;
+  }
 
   static const char* kRoute[] = {"sol", "sgra", "qso-3c273", "m13", "m16"};
   const int kRouteSize = 5;
@@ -1751,6 +1760,7 @@ void AppGL::finalizeBenchmark() {
   if (m_benchmarkDone) return;
   m_benchmarkDone = true;
   BenchmarkResult res = m_benchmarkCollector.computeResults();
+  res.warmupSkippedFrames = m_benchmarkWarmupSkipped;  // #334
   std::string json = m_benchmarkCollector.serializeJson(res);
   {
     std::ofstream out(m_benchmarkOutPath);

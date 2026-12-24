@@ -218,6 +218,7 @@ class AppGL {
   int m_benchmarkRouteIndex = 0;
   float m_benchmarkStationTimer = 0.0f;
   int m_benchmarkTotalFrames = 0;
+  int m_benchmarkWarmupSkipped = 0;  // #334: warmup frames excluded after teleports
   int m_benchmarkExitCode = 0;
   bool m_benchmarkDone = false;
   BenchmarkCollector m_benchmarkCollector;
