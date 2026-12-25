@@ -849,11 +849,13 @@ set(ASTRO_TEST_TARGETS
   test_benchmark
   test_atmosphere
   test_mission
+  test_mission_contracts
   test_space_events
   test_gamepad
   test_loading
   test_firsthour
   test_colony
+  test_colony_orbit
   test_computing
   test_people
   test_intro_cinematic

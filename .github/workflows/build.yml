@@ -413,10 +413,10 @@ jobs:
     name: Create & Publish GitHub Release
     # always(): публикация не должна зависеть от капризного macOS-пула (#241) —
     # шаг загрузки macOS-артефакта и так continue-on-error.
-    if: always() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
+    if: always() && needs.build.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
     # Legacy `build`/`docker` не гейтят релиз: их macos-нога регулярно
     # отменяется пулом macOS-раннеров (#241), а артефакты собирают GL-джобы.
-    needs: [build-macos-gl, build-windows-gl, build-appimage]
+    needs: [build, build-macos-gl, build-windows-gl, build-appimage]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
