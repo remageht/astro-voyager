@@ -727,6 +727,57 @@ if(TARGET test_computing)
   add_test(NAME test_computing COMMAND test_computing)
 endif()
 
+# TDD coverage wave (#336): pure-logic modules that had no ctest at all.
+if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_binet.cpp")
+  add_executable(test_binet
+    tests/test_binet.cpp
+    src/Binet.cpp
+  )
+  target_include_directories(test_binet PRIVATE "${CMAKE_SOURCE_DIR}/src")
+  if(MSVC)
+    target_compile_options(test_binet PRIVATE /W4 /permissive- /utf-8)
+  else()
+    target_compile_options(test_binet PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+endif()
+if(TARGET test_binet)
+  add_test(NAME test_binet COMMAND test_binet)
+endif()
+
+if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_solar.cpp")
+  add_executable(test_solar
+    tests/test_solar.cpp
+    src/SolarSystem.cpp
+  )
+  target_include_directories(test_solar PRIVATE "${CMAKE_SOURCE_DIR}/src")
+  if(MSVC)
+    target_compile_options(test_solar PRIVATE /W4 /permissive- /utf-8)
+  else()
+    target_compile_options(test_solar PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+endif()
+if(TARGET test_solar)
+  add_test(NAME test_solar COMMAND test_solar)
+endif()
+
+if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_catalog_sync.cpp")
+  add_executable(test_catalog_sync
+    tests/test_catalog_sync.cpp
+    src/Catalog.cpp
+  )
+  target_include_directories(test_catalog_sync PRIVATE "${CMAKE_SOURCE_DIR}/src")
+  if(MSVC)
+    target_compile_options(test_catalog_sync PRIVATE /W4 /permissive- /utf-8)
+  else()
+    target_compile_options(test_catalog_sync PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
+endif()
+if(TARGET test_catalog_sync)
+  add_test(NAME test_catalog_sync COMMAND test_catalog_sync)
+  set_tests_properties(test_catalog_sync PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+endif()
+
 # Issue #ED: регрессионные тесты colony math + orbital assist (Types.h).
 if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_colony_orbit.cpp")
   add_executable(test_colony_orbit
@@ -832,6 +883,8 @@ set(ASTRO_TEST_TARGETS
   test_interaction
   test_journey
   test_achievements
+  test_binet
+  test_catalog_sync
   test_save
   test_story
   test_expedition
@@ -843,6 +896,7 @@ set(ASTRO_TEST_TARGETS
   test_planet_lod
   test_cinematography
   test_science
+  test_solar
   test_landing
   test_zettelkasten
   test_epilogue
