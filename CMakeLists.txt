@@ -57,124 +57,77 @@ else()
   target_compile_options(astro-voyager PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_interaction.cpp")
-  add_executable(test_interaction
-    tests/test_interaction.cpp
-    src/Interaction.cpp
-    src/Catalog.cpp
-    src/WarpJump.cpp
-  )
-  target_include_directories(test_interaction PRIVATE "${CMAKE_SOURCE_DIR}/src")
-
-  if(MSVC)
-    target_compile_options(test_interaction PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_interaction PRIVATE -Wall -Wextra -Wpedantic)
+# astro_add_test(name [GLM] [SOURCE_WD] extra_sources...) вЂ” #335 wave 2.
+# Replaces the former triple registration per test (EXISTS block + if(TARGET)
+# add_test + manual ASTRO_TEST_TARGETS entry): one call registers the test,
+# applies warning flags, add_test, and appends to ASTRO_TEST_TARGETS for the
+# /UNDEBUG loop at the end of this file. A missing tests/<name>.cpp is now a
+# FATAL_ERROR instead of a silently shrunken suite; GLM-gated tests stay
+# opt-in via GLM_AVAILABLE at the call site. ASTRO_TEST_TARGETS is
+# accumulated here вЂ” do not hand-edit a list anywhere.
+set(ASTRO_TEST_TARGETS "")
+function(astro_add_test name)
+  set(_extra "")
+  set(_glm OFF)
+  set(_source_wd OFF)
+  set(_no_imgui OFF)
+  foreach(_a IN LISTS ARGN)
+    if(_a STREQUAL "GLM")
+      set(_glm ON)
+    elseif(_a STREQUAL "SOURCE_WD")
+      set(_source_wd ON)
+    elseif(_a STREQUAL "NO_IMGUI")
+      set(_no_imgui ON)
+    else()
+      list(APPEND _extra "${_a}")
+    endif()
+  endforeach()
+  if(NOT EXISTS "${CMAKE_SOURCE_DIR}/tests/${name}.cpp")
+    message(FATAL_ERROR "astro_add_test(${name}): tests/${name}.cpp is missing")
   endif()
-endif()
-
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_journey.cpp")
-  add_executable(test_journey
-    tests/test_journey.cpp
-    src/Journey.cpp
-  )
-  target_include_directories(test_journey PRIVATE "${CMAKE_SOURCE_DIR}/src")
-
-  if(MSVC)
-    target_compile_options(test_journey PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_journey PRIVATE -Wall -Wextra -Wpedantic)
+  add_executable(${name} tests/${name}.cpp ${_extra})
+  target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src")
+  if(_no_imgui)
+    target_compile_definitions(${name} PRIVATE ASTRO_NO_IMGUI)
   endif()
-endif()
-
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_achievements.cpp")
-  add_executable(test_achievements
-    tests/test_achievements.cpp
-    src/Achievements.cpp
-  )
-  target_include_directories(test_achievements PRIVATE "${CMAKE_SOURCE_DIR}/src")
-
-  if(MSVC)
-    target_compile_options(test_achievements PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_achievements PRIVATE -Wall -Wextra -Wpedantic)
+  if(_glm)
+    if(EXISTS "${CMAKE_SOURCE_DIR}/src/vendor/glm")
+      target_include_directories(${name} PRIVATE "${CMAKE_SOURCE_DIR}/src/vendor/glm")
+    elseif(TARGET glm::glm)
+      target_link_libraries(${name} PRIVATE glm::glm)
+    else()
+      message(WARNING "${name}: GLM requested but neither vendor glm nor glm::glm found")
+    endif()
   endif()
-endif()
-
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_save.cpp")
-  add_executable(test_save
-    tests/test_save.cpp
-    src/SaveGame.cpp
-    src/ColonySystem.cpp
-    src/ComputingSystem.cpp
-    src/PeopleSystem.cpp
-  )
-  target_include_directories(test_save PRIVATE "${CMAKE_SOURCE_DIR}/src")
-
-  if(MSVC)
-    target_compile_options(test_save PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_save PRIVATE -Wall -Wextra -Wpedantic)
+  if(UNIX)
+    target_link_libraries(${name} PRIVATE pthread dl m)
   endif()
-endif()
-
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_story.cpp")
-  add_executable(test_story
-    tests/test_story.cpp
-    src/StoryJournal.cpp
-  )
-  target_include_directories(test_story PRIVATE "${CMAKE_SOURCE_DIR}/src")
-
   if(MSVC)
-    target_compile_options(test_story PRIVATE /W4 /permissive- /utf-8)
+    target_compile_options(${name} PRIVATE /W4 /permissive- /utf-8)
   else()
-    target_compile_options(test_story PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)
   endif()
-endif()
-
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_expedition.cpp")
-  add_executable(test_expedition
-    tests/test_expedition.cpp
-    src/Expedition.cpp
-  )
-  target_include_directories(test_expedition PRIVATE "${CMAKE_SOURCE_DIR}/src")
-
-  if(MSVC)
-    target_compile_options(test_expedition PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_expedition PRIVATE -Wall -Wextra -Wpedantic)
+  add_test(NAME ${name} COMMAND ${name})
+  if(_source_wd)
+    set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
   endif()
-endif()
+  set(ASTRO_TEST_TARGETS ${ASTRO_TEST_TARGETS} ${name} PARENT_SCOPE)
+endfunction()
+astro_add_test(test_interaction src/Interaction.cpp src/Catalog.cpp src/WarpJump.cpp)
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_rkf45.cpp")
-  add_executable(test_rkf45
-    tests/test_rkf45.cpp
-    src/Geodesic.cpp
-  )
-  target_include_directories(test_rkf45 PRIVATE "${CMAKE_SOURCE_DIR}/src")
+astro_add_test(test_journey src/Journey.cpp)
 
-  if(MSVC)
-    target_compile_options(test_rkf45 PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_rkf45 PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_achievements src/Achievements.cpp)
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_warp_geodesic.cpp")
-  add_executable(test_warp_geodesic
-    tests/test_warp_geodesic.cpp
-    src/WarpMetric.cpp
-    src/WarpGeodesic.cpp
-    src/Geodesic.cpp
-  )
-  target_include_directories(test_warp_geodesic PRIVATE "${CMAKE_SOURCE_DIR}/src")
+astro_add_test(test_save src/SaveGame.cpp src/ColonySystem.cpp src/ComputingSystem.cpp src/PeopleSystem.cpp)
 
-  if(MSVC)
-    target_compile_options(test_warp_geodesic PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_warp_geodesic PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_story src/StoryJournal.cpp)
+
+astro_add_test(test_expedition src/Expedition.cpp)
+
+astro_add_test(test_rkf45 src/Geodesic.cpp)
+
+astro_add_test(test_warp_geodesic src/WarpMetric.cpp src/WarpGeodesic.cpp src/Geodesic.cpp)
 
 set(GLM_AVAILABLE FALSE)
 if(EXISTS "${CMAKE_SOURCE_DIR}/src/vendor/glm")
@@ -186,155 +139,34 @@ else()
   endif()
 endif()
 
-if(GLM_AVAILABLE AND EXISTS "${CMAKE_SOURCE_DIR}/tests/test_cockpit.cpp")
-  add_executable(test_cockpit
-    tests/test_cockpit.cpp
-    src/CockpitController.cpp
-  )
-  target_include_directories(test_cockpit PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(EXISTS "${CMAKE_SOURCE_DIR}/src/vendor/glm")
-    target_include_directories(test_cockpit PRIVATE "${CMAKE_SOURCE_DIR}/src/vendor/glm")
-  elseif(TARGET glm::glm)
-    target_link_libraries(test_cockpit PRIVATE glm::glm)
-  endif()
-
-  if(MSVC)
-    target_compile_options(test_cockpit PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_cockpit PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
+if(GLM_AVAILABLE)
+  astro_add_test(test_cockpit GLM src/CockpitController.cpp)
+else()
+  message(STATUS "test_cockpit skipped: GLM unavailable")
 endif()
 
 # Issue #159: устойчивость Kerr (сингулярность a = M) и аудио-регрессии.
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_kerr.cpp")
-  add_executable(test_kerr
-    tests/test_kerr.cpp
-    src/Kerr.cpp
-  )
-  target_include_directories(test_kerr PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_kerr PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_kerr PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
+astro_add_test(test_kerr src/Kerr.cpp)
+
+astro_add_test(test_audio_voice src/audio/AudioEngine.cpp)
+
+if(GLM_AVAILABLE)
+  astro_add_test(test_planet_lod GLM src/audio/AudioEngine.cpp)
+else()
+  message(STATUS "test_planet_lod skipped: GLM unavailable")
 endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_audio_voice.cpp")
-  add_executable(test_audio_voice
-    tests/test_audio_voice.cpp
-    src/audio/AudioEngine.cpp
-  )
-  target_include_directories(test_audio_voice PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(UNIX)
-    target_link_libraries(test_audio_voice PRIVATE pthread dl m)
-  endif()
-  if(MSVC)
-    target_compile_options(test_audio_voice PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_audio_voice PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_cinematography)
 
-if(GLM_AVAILABLE AND EXISTS "${CMAKE_SOURCE_DIR}/tests/test_planet_lod.cpp")
-  add_executable(test_planet_lod
-    tests/test_planet_lod.cpp
-    src/audio/AudioEngine.cpp
-  )
-  target_include_directories(test_planet_lod PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(EXISTS "${CMAKE_SOURCE_DIR}/src/vendor/glm")
-    target_include_directories(test_planet_lod PRIVATE "${CMAKE_SOURCE_DIR}/src/vendor/glm")
-  elseif(TARGET glm::glm)
-    target_link_libraries(test_planet_lod PRIVATE glm::glm)
-  endif()
-  if(UNIX)
-    target_link_libraries(test_planet_lod PRIVATE pthread dl m)
-  endif()
+astro_add_test(test_science src/ScienceSystem.cpp)
 
-  if(MSVC)
-    target_compile_options(test_planet_lod PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_planet_lod PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_landing src/LandingSystem.cpp)
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_cinematography.cpp")
-  add_executable(test_cinematography
-    tests/test_cinematography.cpp
-  )
-  target_include_directories(test_cinematography PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_cinematography PRIVATE /W4 /permissive-)
-  else()
-    target_compile_options(test_cinematography PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_zettelkasten src/Zettelkasten.cpp)
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_science.cpp")
-  add_executable(test_science
-    tests/test_science.cpp
-    src/ScienceSystem.cpp
-  )
-  target_include_directories(test_science PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_science PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_science PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_epilogue src/EpilogueSystem.cpp src/Expedition.cpp src/Zettelkasten.cpp)
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_landing.cpp")
-  add_executable(test_landing
-    tests/test_landing.cpp
-    src/LandingSystem.cpp
-  )
-  target_include_directories(test_landing PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_landing PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_landing PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
-
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_zettelkasten.cpp")
-  add_executable(test_zettelkasten
-    tests/test_zettelkasten.cpp
-    src/Zettelkasten.cpp
-  )
-  target_include_directories(test_zettelkasten PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_zettelkasten PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_zettelkasten PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
-
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_epilogue.cpp")
-  add_executable(test_epilogue
-    tests/test_epilogue.cpp
-    src/EpilogueSystem.cpp
-    src/Expedition.cpp
-    src/Zettelkasten.cpp
-  )
-  target_include_directories(test_epilogue PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_epilogue PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_epilogue PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
-
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_benchmark.cpp")
-  add_executable(test_benchmark
-    tests/test_benchmark.cpp
-    src/BenchmarkSystem.cpp
-  )
-  target_include_directories(test_benchmark PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_benchmark PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_benchmark PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_benchmark src/BenchmarkSystem.cpp)
 
 if(ASTROVOYAGER_ENABLE_GL)
   message(STATUS "GL renderer enabled (expects Dependencies/ + src/vendor/ locally)")
@@ -520,401 +352,74 @@ endif()
 # === Win32GUI === end
 
 enable_testing()
-if(TARGET test_interaction)
-  add_test(NAME test_interaction COMMAND test_interaction)
-endif()
-if(TARGET test_journey)
-  add_test(NAME test_journey COMMAND test_journey)
-endif()
-if(TARGET test_achievements)
-  add_test(NAME test_achievements COMMAND test_achievements)
-endif()
-if(TARGET test_save)
-  add_test(NAME test_save COMMAND test_save)
-endif()
-if(TARGET test_story)
-  add_test(NAME test_story COMMAND test_story)
-endif()
-if(TARGET test_expedition)
-  add_test(NAME test_expedition COMMAND test_expedition)
-endif()
 
-if(TARGET test_warp_geodesic)
-  add_test(NAME test_warp_geodesic COMMAND test_warp_geodesic)
-endif()
 
-if(TARGET test_rkf45)
-  add_test(NAME test_rkf45 COMMAND test_rkf45)
-endif()
 
-if(TARGET test_cockpit)
-  add_test(NAME test_cockpit COMMAND test_cockpit)
-endif()
-if(TARGET test_kerr)
-  add_test(NAME test_kerr COMMAND test_kerr)
-endif()
-if(TARGET test_audio_voice)
-  add_test(NAME test_audio_voice COMMAND test_audio_voice)
-endif()
 
-if(TARGET test_planet_lod)
-  add_test(NAME test_planet_lod COMMAND test_planet_lod)
-endif()
 
-if(TARGET test_cinematography)
-  add_test(NAME test_cinematography COMMAND test_cinematography)
-endif()
 
-if(TARGET test_science)
-  add_test(NAME test_science COMMAND test_science)
-endif()
 
-if(TARGET test_landing)
-  add_test(NAME test_landing COMMAND test_landing)
-endif()
 
-if(TARGET test_zettelkasten)
-  add_test(NAME test_zettelkasten COMMAND test_zettelkasten)
-endif()
 
-if(TARGET test_epilogue)
-  add_test(NAME test_epilogue COMMAND test_epilogue)
-endif()
 
-if(TARGET test_benchmark)
-  add_test(NAME test_benchmark COMMAND test_benchmark)
-endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_atmosphere.cpp")
-  add_executable(test_atmosphere
-    tests/test_atmosphere.cpp
-    src/AtmosphereSystem.cpp
-  )
-  target_include_directories(test_atmosphere PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_atmosphere PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_atmosphere PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_atmosphere src/AtmosphereSystem.cpp)
 
-if(TARGET test_atmosphere)
-  add_test(NAME test_atmosphere COMMAND test_atmosphere)
-endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_mission.cpp")
-  add_executable(test_mission
-    tests/test_mission.cpp
-    src/MissionSystem.cpp
-    src/ScienceSystem.cpp
-    src/Zettelkasten.cpp
-  )
-  target_include_directories(test_mission PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_mission PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_mission PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_mission src/MissionSystem.cpp src/ScienceSystem.cpp src/Zettelkasten.cpp)
 
-if(TARGET test_mission)
-  add_test(NAME test_mission COMMAND test_mission)
-endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_space_events.cpp")
-  add_executable(test_space_events
-    tests/test_space_events.cpp
-    src/SpaceEventsSystem.cpp
-    src/ScienceSystem.cpp
-    src/Zettelkasten.cpp
-  )
-  target_include_directories(test_space_events PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_space_events PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_space_events PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_space_events src/SpaceEventsSystem.cpp src/ScienceSystem.cpp src/Zettelkasten.cpp)
 
-if(TARGET test_space_events)
-  add_test(NAME test_space_events COMMAND test_space_events)
-endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_gamepad.cpp")
-  add_executable(test_gamepad
-    tests/test_gamepad.cpp
-    src/GamepadSystem.cpp
-  )
-  target_include_directories(test_gamepad PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_gamepad PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_gamepad PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_gamepad src/GamepadSystem.cpp)
 
-if(TARGET test_gamepad)
-  add_test(NAME test_gamepad COMMAND test_gamepad)
-endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_loading.cpp")
-  add_executable(test_loading
-    tests/test_loading.cpp
-    src/LoadingScreen.cpp
-  )
-  target_include_directories(test_loading PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  target_compile_definitions(test_loading PRIVATE ASTRO_NO_IMGUI)
-  if(MSVC)
-    target_compile_options(test_loading PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_loading PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_loading NO_IMGUI src/LoadingScreen.cpp)
 
-if(TARGET test_loading)
-  add_test(NAME test_loading COMMAND test_loading)
-endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_firsthour.cpp")
-  add_executable(test_firsthour
-    tests/test_firsthour.cpp
-    src/FirstHour.cpp
-  )
-  target_include_directories(test_firsthour PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_firsthour PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_firsthour PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_firsthour src/FirstHour.cpp)
 
-if(TARGET test_firsthour)
-  add_test(NAME test_firsthour COMMAND test_firsthour)
-endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_colony.cpp")
-  add_executable(test_colony
-    tests/test_colony.cpp
-    src/ColonySystem.cpp
-  )
-  target_include_directories(test_colony PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_colony PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_colony PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_colony src/ColonySystem.cpp)
 
-if(TARGET test_colony)
-  add_test(NAME test_colony COMMAND test_colony)
-endif()
 
 # Вычислительная ветка ЭВМ (#327): таблица поколений и гейты покупки.
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_computing.cpp")
-  add_executable(test_computing
-    tests/test_computing.cpp
-    src/ComputingSystem.cpp
-  )
-  target_include_directories(test_computing PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_computing PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_computing PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_computing src/ComputingSystem.cpp)
 
-if(TARGET test_computing)
-  add_test(NAME test_computing COMMAND test_computing)
-endif()
 
 # TDD coverage wave (#336): pure-logic modules that had no ctest at all.
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_binet.cpp")
-  add_executable(test_binet
-    tests/test_binet.cpp
-    src/Binet.cpp
-  )
-  target_include_directories(test_binet PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_binet PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_binet PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
-if(TARGET test_binet)
-  add_test(NAME test_binet COMMAND test_binet)
-endif()
+astro_add_test(test_binet src/Binet.cpp)
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_solar.cpp")
-  add_executable(test_solar
-    tests/test_solar.cpp
-    src/SolarSystem.cpp
-  )
-  target_include_directories(test_solar PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_solar PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_solar PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
-if(TARGET test_solar)
-  add_test(NAME test_solar COMMAND test_solar)
-endif()
+astro_add_test(test_solar src/SolarSystem.cpp)
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_catalog_sync.cpp")
-  add_executable(test_catalog_sync
-    tests/test_catalog_sync.cpp
-    src/Catalog.cpp
-  )
-  target_include_directories(test_catalog_sync PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_catalog_sync PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_catalog_sync PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
-if(TARGET test_catalog_sync)
-  add_test(NAME test_catalog_sync COMMAND test_catalog_sync)
-  set_tests_properties(test_catalog_sync PROPERTIES
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
-endif()
+astro_add_test(test_catalog_sync SOURCE_WD src/Catalog.cpp)
 
 # Issue #ED: регрессионные тесты colony math + orbital assist (Types.h).
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_colony_orbit.cpp")
-  add_executable(test_colony_orbit
-    tests/test_colony_orbit.cpp
-    src/ColonySystem.cpp
-  )
-  target_include_directories(test_colony_orbit PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_colony_orbit PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_colony_orbit PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_colony_orbit src/ColonySystem.cpp)
 
-if(TARGET test_colony_orbit)
-  add_test(NAME test_colony_orbit COMMAND test_colony_orbit)
-endif()
 
 # Issue #227: тесты MissionManager (accept/board/serialize).
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_mission_contracts.cpp")
-  add_executable(test_mission_contracts
-    tests/test_mission_contracts.cpp
-    src/MissionSystem.cpp
-    src/ScienceSystem.cpp
-    src/Zettelkasten.cpp
-  )
-  target_include_directories(test_mission_contracts PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_mission_contracts PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_mission_contracts PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
+astro_add_test(test_mission_contracts src/MissionSystem.cpp src/ScienceSystem.cpp src/Zettelkasten.cpp)
+
+
+astro_add_test(test_people src/PeopleSystem.cpp src/ColonySystem.cpp src/ComputingSystem.cpp src/SaveGame.cpp)
+
+
+if(GLM_AVAILABLE)
+  astro_add_test(test_intro_cinematic GLM NO_IMGUI src/IntroCinematicDirector.cpp)
+else()
+  message(STATUS "test_intro_cinematic skipped: GLM unavailable")
 endif()
 
-if(TARGET test_mission_contracts)
-  add_test(NAME test_mission_contracts COMMAND test_mission_contracts)
-endif()
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_people.cpp")
-  add_executable(test_people
-    tests/test_people.cpp
-    src/PeopleSystem.cpp
-    src/ColonySystem.cpp
-    src/ComputingSystem.cpp
-    src/SaveGame.cpp
-  )
-  target_include_directories(test_people PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_people PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_people PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
+astro_add_test(test_frame_sequence src/FrameSequencePlayer.cpp)
 
-if(TARGET test_people)
-  add_test(NAME test_people COMMAND test_people)
-endif()
-
-if(GLM_AVAILABLE AND EXISTS "${CMAKE_SOURCE_DIR}/tests/test_intro_cinematic.cpp")
-  add_executable(test_intro_cinematic
-    tests/test_intro_cinematic.cpp
-    src/IntroCinematicDirector.cpp
-  )
-  target_include_directories(test_intro_cinematic PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  target_compile_definitions(test_intro_cinematic PRIVATE ASTRO_NO_IMGUI)
-  if(EXISTS "${CMAKE_SOURCE_DIR}/src/vendor/glm")
-    target_include_directories(test_intro_cinematic PRIVATE "${CMAKE_SOURCE_DIR}/src/vendor/glm")
-  elseif(TARGET glm::glm)
-    target_link_libraries(test_intro_cinematic PRIVATE glm::glm)
-  endif()
-  if(MSVC)
-    target_compile_options(test_intro_cinematic PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_intro_cinematic PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
-
-if(TARGET test_intro_cinematic)
-  add_test(NAME test_intro_cinematic COMMAND test_intro_cinematic)
-endif()
-
-if(EXISTS "${CMAKE_SOURCE_DIR}/tests/test_frame_sequence.cpp")
-  add_executable(test_frame_sequence
-    tests/test_frame_sequence.cpp
-    src/FrameSequencePlayer.cpp
-  )
-  target_include_directories(test_frame_sequence PRIVATE "${CMAKE_SOURCE_DIR}/src")
-  if(MSVC)
-    target_compile_options(test_frame_sequence PRIVATE /W4 /permissive- /utf-8)
-  else()
-    target_compile_options(test_frame_sequence PRIVATE -Wall -Wextra -Wpedantic)
-  endif()
-endif()
-
-if(TARGET test_frame_sequence)
-  add_test(NAME test_frame_sequence COMMAND test_frame_sequence)
-endif()
 
 # Preserve assert() in tests even in Release configurations (Issue #187).
 # MSVC passes /DNDEBUG by default in Release; /UNDEBUG undefines it.
 # Clang/GCC use -UNDEBUG.
-set(ASTRO_TEST_TARGETS
-  test_interaction
-  test_journey
-  test_achievements
-  test_binet
-  test_catalog_sync
-  test_save
-  test_story
-  test_expedition
-  test_rkf45
-  test_warp_geodesic
-  test_cockpit
-  test_kerr
-  test_audio_voice
-  test_planet_lod
-  test_cinematography
-  test_science
-  test_solar
-  test_landing
-  test_zettelkasten
-  test_epilogue
-  test_benchmark
-  test_atmosphere
-  test_mission
-  test_mission_contracts
-  test_space_events
-  test_gamepad
-  test_loading
-  test_firsthour
-  test_colony
-  test_colony_orbit
-  test_computing
-  test_people
-  test_intro_cinematic
-  test_frame_sequence
-)
+# ASTRO_TEST_TARGETS accumulated by astro_add_test() - see helper above.
 foreach(t ${ASTRO_TEST_TARGETS})
   if(TARGET ${t})
     target_compile_options(${t} PRIVATE

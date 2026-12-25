@@ -318,13 +318,13 @@ Check 'save slot file names' (((Read-File 'src/SaveGame.cpp') -match 'save-sandb
 Check 'save quick keys and autosave' (($appCpp -match 'GLFW_KEY_F9') -and ($appCpp -match 'GLFW_KEY_F10') -and ($appCpp -match 'saveProfileNow\(true\)'))
 Check 'save customs exact restore' (($sceneH -match 'addLoadedCustom') -and ($sceneCpp -match 'SceneManager::addLoadedCustom') -and ($sceneCpp -match 'from_chars'))
 Check 'save settings apply' (($appCpp -match 'applySaveSettings') -and ($appCpp -match 'm_userOverrodePreset = true') -and ($appCpp -match 'saveUtcNowISO8601'))
-Check 'save test wired' (($cmake -match 'tests/test_save\.cpp') -and ($cmake -match 'add_test\(NAME test_save'))
+Check 'save test wired' ($cmake -match 'astro_add_test\(test_save\b')
 
 # --- v3.5.0 story journal pass ---
 Check 'story journal module' (((Read-File 'src/StoryJournal.h') -match 'class StoryJournal') -and ((Read-File 'src/StoryJournal.cpp') -match 'storyCatalog') -and ($cmake -match 'src/StoryJournal\.cpp'))
 Check 'story journal HUD panel' (($appCpp -match 'drawStoryPanel') -and ($appCpp -match 'm_storyOpen') -and ($appCpp -match 'm_keyJournal') -and ($appCpp -match 'm_prevJPressed'))
 Check 'story journal refresh hook' (($appCpp -match 'StoryJournal::Progress') -and ($appCpp -match 'm_story\.refresh\(sp\)'))
-Check 'story journal test wired' (($cmake -match 'tests/test_story\.cpp') -and ($cmake -match 'add_test\(NAME test_story'))
+Check 'story journal test wired' ($cmake -match 'astro_add_test\(test_story\b')
 
 # --- v3.5.0 expedition pass ---
 Check 'expedition core module' (((Read-File 'src/Expedition.h') -match 'class ExpeditionState') -and ((Read-File 'src/Expedition.cpp') -match 'expeditionChapters') -and ($cmake -match 'src/Expedition\.cpp'))
@@ -347,7 +347,7 @@ Check 'story slides prefer cinematic art with vector fallback' (($appCpp -match 
 Check 'expedition play hook' (($appCpp -match 'startExpeditionIntro') -and ($appCpp -match 'startNewAdventure'))
 Check 'free flight button' ($appCpp -match '(?i)free flight')
 Check 'expedition map key N' (($appCpp -match 'm_keyMap') -and ($appCpp -match 'm_expeditionMapOpen'))
-Check 'expedition test wired' (($cmake -match 'tests/test_expedition\.cpp') -and ($cmake -match 'add_test\(NAME test_expedition'))
+Check 'expedition test wired' ($cmake -match 'astro_add_test\(test_expedition\b')
 Check 'adventure finale branch' (($appCpp -match 'drawFinaleChoice') -and ((Read-File 'src/Expedition.h') -match 'finaleChoice') -and ((Read-File 'src/Expedition.cpp') -match 'kFinaleHorizon') -and ((Read-File 'src/StorySlides.cpp') -match 'far horizon ending'))
 Check 'expedition intro shot' (($appCpp -match 'intro\.png') -and ($appCpp -match 'startExpeditionIntro\(\);'))
 Check 'prologue closed after intro shot' ($appCpp -match '(?s)introFile.*m_slidesCurrent\.clear\(\)')
@@ -477,7 +477,7 @@ Check 'supernova inspector controls' (($appCpp -match 'Supernova Event') -and ($
 # Story & Romance Arc: Egorka & Mia
 Check 'story journal romance entries' (((Read-File 'src/StoryJournal.cpp') -match '"sn1987a"') -and ((Read-File 'src/StoryJournal.cpp') -match '"gw170817"') -and ((Read-File 'src/StoryJournal.cpp') -match '"letter-to-earth"'))
 Check 'story slides romance dialogues' (((Read-File 'src/StorySlides.cpp') -match 'Mia') -and ((Read-File 'src/StorySlides.cpp') -match 'Egorka') -and ((Read-File 'src/StorySlides.cpp') -match 'Casimir'))
-Check 'story test wired' (($cmake -match 'tests/test_story\.cpp') -and ($cmake -match 'add_test\(NAME test_story'))
+Check 'story test wired' ($cmake -match 'astro_add_test\(test_story\b')
 # v4.2.0: Cosmic Events Pass 3 - Tidal Disruption Event AT2019qiz (TDE)
 Check 'tde frag exists' (Test-Path (Join-Path $root 'shaders/tde.frag'))
 Check 'catalog has at2019qiz' (($catalogCpp -match '"at2019qiz"') -and ($catalogJson -match '"at2019qiz"'))
@@ -887,9 +887,10 @@ Check 'slides text auto-fit no ellipsis' (($appCpp -match 'never ellipsize a lon
 Check 'story journal progress and next entry' (($appCpp -match 'Chronicle uncovered') -and ($appCpp -match 'Next chronicle entry') -and ($appCpp -match 'nextLocked'))
 Check 'hud chrome ambient fade' ((($appCpp -match 'updateHudChromeAlpha') -and ($appCpp -match 'm_autoHideHudChrome')) -and ((Read-File 'src/AppMenu.cpp') -match 'm_autoHideHudChrome'))
 $cmRaw335 = Read-File 'CMakeLists.txt'
-$listBlock335 = [regex]::Match($cmRaw335, 'set\(ASTRO_TEST_TARGETS(.*?)\n\)', 'Singleline').Groups[1].Value
-$undeclared335 = [regex]::Matches($cmRaw335, 'add_test\(NAME (test_\w+)') | ForEach-Object { $_.Groups[1].Value } | Where-Object { $listBlock335 -notmatch [regex]::Escape($_) }
-Check 'all tests in UNDEBUG list (#335 B2)' ($undeclared335.Count -eq 0)
+$registered335 = [regex]::Matches($cmRaw335, 'astro_add_test\((test_\w+)') | ForEach-Object { $_.Groups[1].Value }
+$bypass335 = [regex]::Matches($cmRaw335, 'add_test\(NAME (test_\w+)') | ForEach-Object { $_.Groups[1].Value }
+Check 'all tests registered via astro_add_test, no bypass (#335 B2)' (($bypass335.Count -eq 0) -and ($registered335.Count -ge 31))
+Check 'astro_add_test helper registers tests (#335 wave2)' (($cmake -match 'function\(astro_add_test') -and ($cmake -match 'tests/\$\{name\}\.cpp is missing'))
 Check 'benchmark warmup and per-station p95' ((($appCpp -match 'kBenchWarmupSec') -and ((Read-File 'src/BenchmarkSystem.cpp') -match 'perStationP95Ms')) -and ($bh -match 'hMax \* farFactor'))
 Check 'achievements counter not hardcoded' (($appCpp -notmatch 'Achievements: %d/[0-9]') -and ($appCpp -match 'allAchievementIds\(\)\.size'))
 
